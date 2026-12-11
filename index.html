@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAVI Secret Santa 2026 | Google Workspace SSO</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Canvas Confetti for Gift Reveal -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        festive: {
+                            red: '#D92D20',
+                            crimson: '#912018',
+                            pine: '#064E3B',
+                            emerald: '#059669',
+                            gold: '#D97706',
+                            amber: '#F59E0B',
+                            cream: '#FFFBEB',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #061A14;
+            color: #F8FAFC;
+            overflow-x: hidden;
+        }
+
+        /* Subtle Snowfall Canvas */
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-panel {
+            background: rgba(11, 37, 29, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+        }
+
+        /* 3D Gift Reveal Card */
+        .flip-card {
+            perspective: 1200px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+        .flip-card-front, .flip-card-back {
+            width: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1.5rem;
+        }
+        .flip-card-front {
+            position: relative;
+            z-index: 2;
+        }
+        .flip-card-back {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            transform: rotateY(180deg);
+        }
+        .flip-card.flipped .flip-card-front {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        .flip-card.flipped .flip-card-back {
+            position: relative;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(6, 26, 20, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.6);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Background Festive Glows -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="absolute -top-40 -left-40 w-96 h-96 bg-emerald-600/20 rounded-full blur-3xl"></div>
+        <div class="absolute top-1/3 -right-32 w-96 h-96 bg-red-600/15 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-40 left-1/3 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Ambient Snowfall -->
+    <canvas id="snowCanvas"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="relative z-20 border-b border-white/10 bg-[#04130E]/80 backdrop-blur-md">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg shadow-red-600/25 border border-white/15">
+                    <i data-lucide="gift" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 id="navEventTitle" class="font-display font-bold text-base sm:text-lg tracking-tight text-white">NAVI Secret Santa 2026</h1>
+                        <span id="connectionStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                            Offline Demo Mode
+                        </span>
+                    </div>
+                    <p class="text-xs text-emerald-300/75">Google Workspace SSO • @navi.com</p>
+                </div>
+            </div>
+
+            <!-- Right Header Controls -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="openSsoSetupModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition">
+                    <i data-lucide="settings-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span class="hidden sm:inline">Google SSO Setup</span>
+                </button>
+
+                <button id="adminToggleBtn" onclick="openAdminModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    <span>Organizer Admin</span>
+                </button>
+
+                <!-- Signed-in User Chip -->
+                <div id="userHeaderChip" class="hidden items-center gap-2.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-white/5 border border-white/10">
+                    <img id="headerUserAvatar" src="" alt="User" class="w-7 h-7 rounded-lg object-cover bg-emerald-800 hidden">
+                    <div id="headerUserInitials" class="w-7 h-7 rounded-lg bg-emerald-600/30 border border-emerald-400/30 flex items-center justify-center text-xs font-bold text-emerald-200">NS</div>
+                    <div class="hidden md:block text-left pr-1">
+                        <p id="headerUserName" class="text-xs font-semibold text-white leading-tight">Employee</p>
+                        <p id="headerUserEmail" class="text-[10px] text-emerald-300/70 leading-tight">user@navi.com</p>
+                    </div>
+                    <button onclick="handleSignOut()" title="Sign Out" class="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-300 hover:text-red-300 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Viewport -->
+    <main class="relative z-10 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
+
+        <!-- VIEW 1: GOOGLE WORKSPACE SSO LOGIN SCREEN -->
+        <section id="loginView" class="w-full max-w-lg">
+            <div class="glass-panel rounded-3xl p-6 sm:p-9 relative overflow-hidden">
+                <!-- Top Festive Accent Bar -->
+                <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-red-500 via-amber-400 to-emerald-500"></div>
+
+                <div class="text-center mb-7">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-xs font-semibold mb-4">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Verified Google Workspace Sign-In</span>
+                    </div>
+                    <h2 id="loginHeroTitle" class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
+                        NAVI Secret Santa 2026
+                    </h2>
+                    <p class="text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+                        Sign in with your <span class="text-emerald-300 font-semibold">@navi.com</span> Google Workspace account to unwrap your assigned Secret Santa giftee.
+                    </p>
+                </div>
+
+                <!-- Event Highlights Strip -->
+                <div class="grid grid-cols-2 gap-3 mb-7">
+                    <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5 text-center">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Exchange Date</p>
+                        <p id="loginDateDisplay" class="text-xs sm:text-sm font-bold text-white mt-0.5">23rd December</p>
+                    </div>
+                    <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5 text-center">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Gift Budget</p>
+                        <p id="loginBudgetDisplay" class="text-xs sm:text-sm font-bold text-amber-300 mt-0.5">Minimum ₹500</p>
+                    </div>
+                </div>
+
+                <!-- Error Banner -->
+                <div id="loginErrorBox" class="hidden mb-5 p-3.5 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-200 text-xs flex items-start gap-2.5">
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5"></i>
+                    <span id="loginErrorText">Authentication error.</span>
+                </div>
+
+                <!-- Primary Google Workspace SSO Button -->
+                <button id="googleSignInBtn" onclick="signInWithGoogleWorkspace()" class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-semibold text-sm shadow-xl shadow-black/30 transition flex items-center justify-center gap-3 cursor-pointer">
+                    <!-- Official Google G SVG -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                    </svg>
+                    <span>Sign in with Google Workspace (@navi.com)</span>
+                </button>
+
+                <p class="text-[11px] text-center text-slate-400 mt-3.5 flex items-center justify-center gap-1.5">
+                    <i data-lucide="lock" class="w-3 h-3 text-emerald-400"></i>
+                    <span>Strictly restricted to verified <strong class="text-slate-300">@navi.com</strong> accounts</span>
+                </p>
+
+                <!-- Collapsible Offline Preview / Demo Sign-in Drawer -->
+                <div class="mt-7 pt-5 border-t border-white/10">
+                    <button onclick="toggleOfflineDemoDrawer()" class="w-full flex items-center justify-between text-xs font-medium text-emerald-300 hover:text-emerald-200 transition">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+                            <span>Preview in Offline Demo Mode (Simulate @navi.com SSO)</span>
+                        </span>
+                        <i id="demoDrawerChevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+                    </button>
+
+                    <div id="offlineDemoDrawer" class="hidden mt-4 space-y-3">
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            Select or search any NAVI colleague below to test their Secret Santa reveal screen immediately without configuring Firebase yet:
+                        </p>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="demoUserSearch" type="text" oninput="renderDemoUserList()" placeholder="Search name or @navi.com email (e.g. Shweta, Arfa, Kalpit)..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400">
+                        </div>
+                        <div id="demoUserList" class="max-h-48 overflow-y-auto space-y-1.5 pr-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: UNREGISTERED EMPLOYEE NOTICE -->
+        <section id="unregisteredView" class="hidden w-full max-w-md">
+            <div class="glass-panel rounded-3xl p-7 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="user-x" class="w-7 h-7 text-amber-400"></i>
+                </div>
+                <h2 class="font-display text-xl font-bold text-white mb-2">Not on the Secret Santa Roster Yet</h2>
+                <p class="text-sm text-slate-300 mb-4 leading-relaxed">
+                    You signed in as <span id="unregisteredEmail" class="text-emerald-300 font-semibold"></span>, which isn't currently listed in the 2026 Secret Santa participant list.
+                </p>
+                <p class="text-xs text-slate-400 mb-6">
+                    Please reach out to the HR / People Experience team or an Organizer Admin to be added before the shuffle closes.
+                </p>
+                <button onclick="handleSignOut()" class="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold transition">
+                    Switch Account / Sign Out
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 3: EMPLOYEE SECRET SANTA DASHBOARD -->
+        <section id="dashboardView" class="hidden w-full max-w-4xl">
+            <!-- Greeting Banner -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">NAVI 2026</span>
+                        <span class="text-xs text-slate-400">• Verified Google SSO</span>
+                    </div>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                        Ho Ho Ho, <span id="dashFirstName" class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-amber-300">Santa</span>!
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Your Secret Santa assignment is locked and confidential.</p>
+                </div>
+
+                <!-- Privacy Mask Toggle -->
+                <button id="privacyToggleBtn" onclick="togglePrivacyMask()" class="hidden self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-slate-200 transition">
+                    <i id="privacyIcon" data-lucide="eye-off" class="w-4 h-4 text-amber-400"></i>
+                    <span id="privacyBtnLabel">Hide Match</span>
+                </button>
+            </div>
+
+            <!-- Main Two-Column Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- Left 7 Cols: Interactive 3D Gift Reveal Card -->
+                <div class="lg:col-span-7">
+                    <div id="giftFlipCard" class="flip-card w-full">
+                        <div class="flip-card-inner">
+
+                            <!-- FRONT OF CARD (WRAPPED GIFT) -->
+                            <div class="flip-card-front glass-panel p-7 sm:p-9 text-center border-2 border-amber-400/30 relative overflow-hidden">
+                                <!-- Decorative Ribbon Cross -->
+                                <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-10 bg-red-600/15 pointer-events-none"></div>
+                                <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 bg-red-600/15 pointer-events-none"></div>
+
+                                <div class="relative z-10">
+                                    <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-red-500 via-rose-600 to-amber-600 mx-auto mb-5 flex items-center justify-center shadow-2xl shadow-red-600/40 animate-float border border-white/25">
+                                        <i data-lucide="gift" class="w-10 h-10 text-white"></i>
+                                    </div>
+
+                                    <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-3">
+                                        Top Secret Assignment Ready
+                                    </span>
+
+                                    <h3 class="font-display text-2xl font-extrabold text-white mb-2">
+                                        Ready to Meet Your Giftee?
+                                    </h3>
+                                    <p class="text-sm text-slate-300 max-w-sm mx-auto mb-7 leading-relaxed">
+                                        Make sure nobody is peeking over your shoulder! Tap below to unwrap the NAVI colleague you'll be gifting on <strong class="text-white">23rd December</strong>.
+                                    </p>
+
+                                    <button onclick="revealMatch()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-[0.98] text-white font-display font-bold text-base shadow-xl shadow-red-600/30 border border-white/20 transition inline-flex items-center justify-center gap-2.5 cursor-pointer">
+                                        <i data-lucide="sparkles" class="w-5 h-5 text-amber-300"></i>
+                                        <span>Unwrap My Secret Santa Match</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- BACK OF CARD (REVEALED RECIPIENT + SLACK LOOKUP) -->
+                            <div class="flip-card-back glass-panel p-7 sm:p-9 border-2 border-emerald-400/40 relative overflow-hidden">
+                                <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500"></div>
+
+                                <div class="flex items-center justify-between gap-2 mb-5">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+                                        <i data-lucide="party-popper" class="w-3.5 h-3.5 text-amber-400"></i>
+                                        <span>You Are Secret Santa For</span>
+                                    </span>
+                                </div>
+
+                                <!-- Recipient Identity Box (Blurrable via Privacy Mask) -->
+                                <div id="recipientIdentityBox" class="transition-all duration-300">
+                                    <div class="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 mb-5">
+                                        <div id="recipientAvatar" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center font-display font-extrabold text-2xl text-white shadow-lg shrink-0 border border-white/20">
+                                            KS
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <h3 id="recipientName" class="font-display text-xl sm:text-2xl font-extrabold text-white truncate">
+                                                Colleague Name
+                                            </h3>
+                                            <p id="recipientEmail" class="text-xs sm:text-sm text-emerald-300 font-medium truncate mt-0.5">
+                                                colleague@navi.com
+                                            </p>
+                                            <p id="recipientSlackHandle" class="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
+                                                <i data-lucide="hash" class="w-3.5 h-3.5 text-amber-400"></i>
+                                                <span>Slack lookup ready</span>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Primary Slack Lookup Action -->
+                                    <div class="space-y-2.5 mb-6">
+                                        <button onclick="copyRecipientEmail()" class="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm border border-white/15 shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2.5 cursor-pointer">
+                                            <i data-lucide="copy" class="w-4 h-4 text-white"></i>
+                                            <span>Copy Email to Search in Slack</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Quick Reminder Footer -->
+                                <div class="grid grid-cols-2 gap-3 pt-4 border-t border-white/10 text-xs">
+                                    <div class="flex items-center gap-2 text-slate-300">
+                                        <i data-lucide="indian-rupee" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                                        <span>Budget: <strong id="cardBudgetText" class="text-white">Minimum ₹500</strong></span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-slate-300">
+                                        <i data-lucide="calendar" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                                        <span>Date: <strong id="cardDateText" class="text-white">23rd December</strong></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right 5 Cols: Secret Santa Guidelines -->
+                <div class="lg:col-span-5">
+                    <div class="glass-panel rounded-3xl p-6 sm:p-7">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+                                <i data-lucide="scroll-text" class="w-5 h-5 text-amber-400"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-lg text-white">Secret Santa Guidelines</h3>
+                                <p class="text-xs text-slate-400">NAVI 2026 Celebration Rules</p>
+                            </div>
+                        </div>
+
+                        <ul class="space-y-3.5 text-xs sm:text-sm text-slate-300">
+                            <li class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+                                <div>
+                                    <p class="font-semibold text-white">Minimum Budget: ₹500</p>
+                                    <p class="text-xs text-slate-400 mt-0.5">Choose a thoughtful gift worth at least ₹500.</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+                                <div>
+                                    <p class="font-semibold text-white">Gift Exchange on 23rd December</p>
+                                    <p class="text-xs text-slate-400 mt-0.5">Bring your wrapped gift labeled clearly with your giftee's full name.</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/5">
+                                <span class="w-6 h-6 rounded-lg bg-red-500/20 text-red-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+                                <div>
+                                    <p class="font-semibold text-white">Keep It a Complete Surprise!</p>
+                                    <p class="text-xs text-slate-400 mt-0.5">Use the Slack lookup button silently—don't message your giftee directly or spoil the reveal!</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: GOOGLE WORKSPACE SSO & FIREBASE SETUP -->
+    <div id="ssoSetupModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-panel rounded-3xl max-w-xl w-full p-6 sm:p-7 border border-white/15 my-8">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
+                        <i data-lucide="shield" class="w-4 h-4 text-emerald-300"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display font-bold text-lg text-white">Google Workspace SSO Setup</h3>
+                        <p class="text-xs text-slate-400">Connect Firebase Auth + Firestore for live @navi.com login</p>
+                    </div>
+                </div>
+                <button onclick="closeSsoSetupModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 mt-5 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-200 mb-1.5">1. Firebase Web App Config (JSON)</label>
+                    <textarea id="firebaseConfigInput" rows="5" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full p-3 rounded-xl bg-black/40 border border-white/15 text-emerald-200 font-mono text-[11px] focus:outline-none focus:border-emerald-400"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-200 mb-1.5">2. Google Workspace Domain</label>
+                        <input id="workspaceDomainInput" type="text" value="navi.com" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-emerald-400">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-200 mb-1.5">3. NAVI Slack Workspace URL</label>
+                        <input id="slackWorkspaceUrlInput" type="text" value="https://grid-go-navi.enterprise.slack.com" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-emerald-400">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-200 mb-1.5">4. Firestore Event Room ID</label>
+                        <input id="firestoreRoomInput" type="text" value="navi-secret-santa-2026" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-emerald-400">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-200 mb-1.5">5. Organizer Admin Emails (CSV)</label>
+                        <input id="adminEmailsInput" type="text" placeholder="hr@navi.com, admin@navi.com" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-emerald-400">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 mt-6 pt-4 border-t border-white/10">
+                <button onclick="resetSsoConfig()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition">
+                    Reset to Offline Demo
+                </button>
+                <button onclick="saveSsoConfig()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 transition">
+                    Save & Connect Google SSO
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ORGANIZER ADMIN PANEL -->
+    <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-panel rounded-3xl max-w-4xl w-full p-6 sm:p-7 border border-white/15 my-8 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display font-bold text-lg text-white">NAVI Secret Santa Organizer Panel</h3>
+                        <p class="text-xs text-slate-400">Intra-group randomization • Custom pairings locked</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- PIN Gate -->
+            <div id="adminPinGate" class="py-10 max-w-sm mx-auto text-center">
+                <i data-lucide="key-round" class="w-10 h-10 text-amber-400 mx-auto mb-3"></i>
+                <h4 class="font-display font-bold text-base text-white mb-1">Organizer Authentication</h4>
+                <p class="text-xs text-slate-400 mb-4">Enter the Organizer PIN (Default: <code class="text-amber-300">SANTA2026</code>)</p>
+                <div class="flex gap-2">
+                    <input id="adminPinInput" type="password" onkeydown="if(event.key==='Enter') verifyAdminPin()" placeholder="Enter PIN..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-400">
+                    <button onclick="verifyAdminPin()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                        Unlock
+                    </button>
+                </div>
+            </div>
+
+            <!-- Unlocked Admin Workspace -->
+            <div id="adminWorkspace" class="hidden flex-1 overflow-y-auto pt-5 space-y-6 pr-1">
+                <!-- Quick Action Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white/5 border border-white/10">
+                    <div>
+                        <p class="text-xs font-bold text-white">Intra-List Shuffle & Custom Locks</p>
+                        <p class="text-[11px] text-slate-400">List 1 (65) & List 2 (60) shuffle strictly within themselves. Shweta→Kalpit & Arfa↔Salman remain locked.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="generateSecretSantaPairings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                            <span>Re-Shuffle Within Lists</span>
+                        </button>
+                        <button onclick="toggleSpoilerView()" id="spoilerBtn" class="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            <span>Spoiler Audit</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Add Single Employee -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <input id="newEmpName" type="text" placeholder="Full Name" class="sm:col-span-4 px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <input id="newEmpEmail" type="email" placeholder="name@navi.com" class="sm:col-span-4 px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <select id="newEmpGroup" class="sm:col-span-2 px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400">
+                        <option value="List 1">List 1</option>
+                        <option value="List 2">List 2</option>
+                    </select>
+                    <button onclick="addEmployee()" class="sm:col-span-2 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+                        + Add
+                    </button>
+                </div>
+
+                <!-- Roster Table -->
+                <div class="rounded-2xl border border-white/10 overflow-hidden">
+                    <div class="max-h-72 overflow-y-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-white/10 text-slate-300 sticky top-0">
+                                <tr>
+                                    <th class="py-2.5 px-3">Colleague</th>
+                                    <th class="py-2.5 px-3">Email</th>
+                                    <th class="py-2.5 px-3">Group</th>
+                                    <th class="py-2.5 px-3">Status</th>
+                                    <th id="spoilerColHeader" class="hidden py-2.5 px-3 text-amber-300">Assigned Giftee</th>
+                                    <th class="py-2.5 px-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminRosterBody" class="divide-y divide-white/5"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPLICATION SCRIPT (FIREBASE MODULE + INTRA-LIST ENGINE) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // =========================================================================
+        // 1. NAVI ROSTER DATA (LIST 1 & LIST 2) + LOCKED PAIRINGS
+        // =========================================================================
+        const LIST_1_RAW = [
+            ["aishwarya.s@navi.com", "Aishwarya S"],
+            ["ajay.v@navi.com", "Ajay Kumar K V"],
+            ["akshat.priyadarshi@navi.com", "Akshat Priyadarshi"],
+            ["amogh.jm@navi.com", "Amogh JM"],
+            ["anisha.isharwalia@navi.com", "Anisha Isharwalia"],
+            ["ankith.jk@navi.com", "Ankith J K"],
+            ["anthony.rahul@navi.com", "Anthony Rahul L"],
+            ["ashitha.devadiga@navi.com", "Ashitha Jagannath Devadiga"],
+            ["bhagwat.sattadhish@navi.com", "Bhagwat Sattadhish"],
+            ["bharath.g@navi.com", "Bharath G"],
+            ["bhargavi.h@navi.com", "Bhargavi H"],
+            ["chandana.s@navi.com", "Chandana S"],
+            ["chitra.g@navi.com", "Chitra G"],
+            ["enjam.divya@navi.com", "Enjam Divya"],
+            ["gopika.g@navi.com", "Gopika G"],
+            ["iliyaz.pasha@navi.com", "Ilyaz Pasha"],
+            ["jameela.parveen@navi.com", "Jameela Parveen"],
+            ["janani.v@navi.com", "Janani V"],
+            ["jancy.t@navi.com", "Jancy T"],
+            ["jay.jog@navi.com", "Jay Raju Jog"],
+            ["jayashree.km@navi.com", "Jayashree K M"],
+            ["jeevitha.s@navi.com", "Jeevitha S"],
+            ["kabilan.sarvanan@navi.com", "Kabilan Sarvanan"],
+            ["kalpit.sharma@navi.com", "Kalpit Sharma"],
+            ["keerthana.r@navi.com", "Keerthana R"],
+            ["koushik.v@navi.com", "Koushik V K"],
+            ["kunal.chauhan@navi.com", "Kunal Chauhan"],
+            ["madhusudan.kumar@navi.com", "Madhusudan Kumar"],
+            ["maria.akash@navi.com", "Maria Akash P"],
+            ["mohammed.zaid@navi.com", "Mohammed Zaid Gohar"],
+            ["michael.dsouza@navi.com", "Michael D'souza"],
+            ["mohita.yadav@navi.com", "Mohita Yadav"],
+            ["mruthyunjaya.m@navi.com", "Mruthyunjaya M"],
+            ["naziya.sk@navi.com", "Naziya S K"],
+            ["niranjan.m@navi.com", "Niranjan M"],
+            ["nunna.varma@navi.com", "Nunna Jayanth Sai Varma"],
+            ["pallavi.kumari@navi.com", "Pallavi Kumari"],
+            ["pankaj.p@navi.com", "Pankaj P"],
+            ["pooja.k@navi.com", "Pooja K"],
+            ["prakash.lakshmipathy@navi.com", "Prakash Lakshmipathy"],
+            ["pramodtanaji.newase@navi.com", "Pramod Newase"],
+            ["praveen.s@navi.com", "Praveen S"],
+            ["pujari.govindamma@navi.com", "Pujari Govindamma"],
+            ["mishra.rohit@navi.com", "Rohit Mishra"],
+            ["sapna.sahu@navi.com", "Sapna Sahu"],
+            ["shahid.anwar@navi.com", "Shahid Anwar"],
+            ["shalini.kharvi@navi.com", "Shalini Kharvi"],
+            ["shambhavi.gurav@navi.com", "Shambhavi Gurav"],
+            ["shek.ismail@navi.com", "Shek Ismail"],
+            ["shraddha.jewargi@navi.com", "Shraddha Jewargi"],
+            ["shreya.pandey@navi.com", "Shreya Pandey"],
+            ["soumya.e@navi.com", "Soumya E"],
+            ["soundharya.r@navi.com", "Soundharya R"],
+            ["spoorthi.m@navi.com", "Spoorthi M"],
+            ["surendaren.m@navi.com", "Surendaren M"],
+            ["suryansh.prajapati@navi.com", "Suryansh Prajapati"],
+            ["swapna.s@navi.com", "Swapna S P"],
+            ["syeda.n@navi.com", "Syeda Nameera"],
+            ["thimmaiah.tejas@navi.com", "Tejas Thimmaiah"],
+            ["thesalkumar.p@navi.com", "Thesalkumar P"],
+            ["vaishnavi.kannan@navi.com", "Vaishnavi Kannan"],
+            ["varsha.shindhe@navi.com", "Varsha Basavaraj Shindhe"],
+            ["veeresh.biradar@navi.com", "Veeresh Biradar"],
+            ["vineeth.kumar@navi.com", "Vineeth Kumar K"],
+            ["shweta.shrivastava@navi.com", "Shweta Shrivastava"]
+        ];
+
+        const LIST_2_RAW = [
+            ["adithya.anand@navi.com", "Adithya Anand"],
+            ["suriyavelu.ms@navi.com", "Suriyavelu MS"],
+            ["prem.kumar@navi.com", "Prem Kumar V"],
+            ["afzal.sayed@navi.com", "Afzal Sayed"],
+            ["nitumoni.pathak@navi.com", "Nitumoni Phatak"],
+            ["chalpati.rao@navi.com", "Chalpati Rao"],
+            ["puneeth.singh@navi.com", "Puneeth Singh S"],
+            ["durga.sharma@navi.com", "Durga prasad sharma"],
+            ["shivam.singh@navi.com", "Shivam Singh"],
+            ["hina.aggarwal@navi.com", "Hina Agarwal"],
+            ["nityananda.pal@navi.com", "Nityananda Pal"],
+            ["shirin.hyatti@navi.com", "Shirin Hyatti"],
+            ["sai.kotte@navi.com", "Sai Virat Kotte"],
+            ["mondal.anisha@navi.com", "Anisha Mondal B"],
+            ["diptishree.patro@navi.com", "Diptishree Patro"],
+            ["bishal.edavana@navi.com", "Bishal Koroth Edavana"],
+            ["bhagyashree.ubale@navi.com", "Bhagyashree Ubale"],
+            ["arfa.tatagar@navi.com", "Arfa Tatagar"],
+            ["akarsh.singh@navi.com", "Akarsh Singh"],
+            ["prashant.raj@navi.com", "Prashant Raj"],
+            ["ayesha.bi@navi.com", "Bi Bi Ayesha"],
+            ["guruprasath.v@navi.com", "Guruprasath V"],
+            ["akash.parshuramkar@navi.com", "Akash Parshuramkar"],
+            ["s.mohammed@navi.com", "Mohammed Emad S"],
+            ["shivaprasad.acharya@navi.com", "Shivaprasad Bhujanga Acharya"],
+            ["gokul.m@navi.com", "Gokul M"],
+            ["sidharth.krishnamoorthy@navi.com", "Sidharth Krishnamoorthy"],
+            ["abhishek.bhandari@navi.com", "Abhishek Bhandari"],
+            ["onkar.moharir@navi.com", "Onkar Pradeep Moharir"],
+            ["anjan.h@navi.com", "Anjan Kumar H"],
+            ["asish.valath@navi.com", "Asish Valath"],
+            ["raksha.k@navi.com", "Raksha K"],
+            ["rayan.khan@navi.com", "Rayan Khan"],
+            ["mohammed.salman@navi.com", "Mohammed Salman"],
+            ["punith.shetty@navi.com", "Punith Kumar K Shetty"],
+            ["amit.kulkarni@navi.com", "Amit Bhaskar Kulkarni"],
+            ["shanmugapriya.s@navi.com", "S Shanmugapriya"],
+            ["samar.fatmi@navi.com", "Samar Fatmi"],
+            ["shilpa.ramaraddi@navi.com", "Shilpa Ramaraddi"],
+            ["sithara.m@navi.com", "Sithara M"],
+            ["vinu.vaishnav@navi.com", "Vinu Vaishnav"],
+            ["archana.mishra@navi.com", "Archana Mishra"],
+            ["ashwini.k@navi.com", "Ashwini ."],
+            ["joshi.prita@navi.com", "Joshi Prita Devansh"],
+            ["m.nayana@navi.com", "Nayana M"],
+            ["sai.krishna@navi.com", "U Sai Krishna"],
+            ["ashika.gokul@navi.com", "Ashika Gokul"],
+            ["pragnya.a@navi.com", "A Pragnya"],
+            ["imran.pasha@navi.com", "Imran Pasha"],
+            ["uttam.sagar@navi.com", "Uttam Sagar"],
+            ["addula.indu@navi.com", "Addula Indu"],
+            ["anusha.thoti@navi.com", "Anusha Nuka Thoti"],
+            ["qubra.begum@navi.com", "Qubra Begum"],
+            ["riya.chauhan@navi.com", "Riya Singh Chauhan"],
+            ["ruqiya.fatima@navi.com", "Ruqiya Fathima"],
+            ["shashank.parshwanath@navi.com", "Shashank Parshwanath DA"],
+            ["mohammad.safeer@navi.com", "Mohammad Safeer L M"],
+            ["sahana.paragonde@navi.com", "Sahana Paragonde"],
+            ["sharath.kumar@navi.com", "Sharath Kumar R"],
+            ["sonal.prakash@navi.com", "Sonal Prakash"]
+        ];
+
+        // Forced Pairings requested by organizer
+        const FORCED_PAIRINGS = {
+            "shweta.shrivastava@navi.com": "kalpit.sharma@navi.com",
+            "arfa.tatagar@navi.com": "mohammed.salman@navi.com",
+            "mohammed.salman@navi.com": "arfa.tatagar@navi.com"
+        };
+
+        function buildInitialEmployees() {
+            const seen = new Set();
+            const roster = [];
+            LIST_1_RAW.forEach(([email, name]) => {
+                const cleanEmail = email.trim().toLowerCase();
+                if (!seen.has(cleanEmail)) {
+                    seen.add(cleanEmail);
+                    roster.push({ email: cleanEmail, name: name.trim(), group: 'List 1', slackId: '' });
+                }
+            });
+            LIST_2_RAW.forEach(([email, name]) => {
+                const cleanEmail = email.trim().toLowerCase();
+                if (!seen.has(cleanEmail)) {
+                    seen.add(cleanEmail);
+                    roster.push({ email: cleanEmail, name: name.trim(), group: 'List 2', slackId: '' });
+                }
+            });
+            return roster;
+        }
+
+        // Deterministic PRNG so all devices generate the exact same pairings even before Firestore is live
+        function createSeededRng(seedStr) {
+            let h = 2166136261 >>> 0;
+            for (let i = 0; i < seedStr.length; i++) {
+                h ^= seedStr.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return function() {
+                h += 0x6D2B79F5;
+                let t = Math.imul(h ^ (h >>> 15), 1 | h);
+                t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // Constrained derangement within a single group
+        function generateGroupPairings(groupMembers, forcedMap, rng = Math.random) {
+            const emails = groupMembers.map(m => m.email);
+            const emailSet = new Set(emails);
+            const lockedGivers = new Set();
+            const lockedReceivers = new Set();
+            const result = {};
+
+            for (const [giver, receiver] of Object.entries(forcedMap)) {
+                if (emailSet.has(giver) && emailSet.has(receiver) && giver !== receiver) {
+                    result[giver] = receiver;
+                    lockedGivers.add(giver);
+                    lockedReceivers.add(receiver);
+                }
+            }
+
+            const freeGivers = emails.filter(e => !lockedGivers.has(e));
+            const freeReceivers = emails.filter(e => !lockedReceivers.has(e));
+
+            if (freeGivers.length !== freeReceivers.length) {
+                throw new Error("Invalid forced pairing constraints within group.");
+            }
+            if (freeGivers.length === 0) return result;
+            if (freeGivers.length === 1 && freeGivers[0] === freeReceivers[0]) {
+                throw new Error("Cannot form valid derangement with single remaining member.");
+            }
+
+            for (let attempt = 0; attempt < 2000; attempt++) {
+                const pool = [...freeReceivers];
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(rng() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+                let valid = true;
+                for (let i = 0; i < freeGivers.length; i++) {
+                    if (freeGivers[i] === pool[i]) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (valid) {
+                    freeGivers.forEach((g, idx) => {
+                        result[g] = pool[idx];
+                    });
+                    return result;
+                }
+            }
+            throw new Error("Could not find valid intra-group derangement.");
+        }
+
+        function generateFullRosterPairings(employees, useSeeded = false) {
+            const groups = {};
+            employees.forEach(emp => {
+                const grp = emp.group || 'List 1';
+                if (!groups[grp]) groups[grp] = [];
+                groups[grp].push(emp);
+            });
+
+            let combined = {};
+            Object.entries(groups).forEach(([grpName, members]) => {
+                const rng = useSeeded ? createSeededRng(`NAVI-SECRET-SANTA-2026-${grpName}`) : Math.random;
+                const groupMap = generateGroupPairings(members, FORCED_PAIRINGS, rng);
+                combined = { ...combined, ...groupMap };
+            });
+            return combined;
+        }
+
+        // =========================================================================
+        // 2. STATE MANAGEMENT & PERSISTENCE
+        // =========================================================================
+        const STORAGE_KEY_STATE = 'navi_secret_santa_2026_state_v6';
+        const STORAGE_KEY_SSO = 'navi_secret_santa_2026_sso_v3';
+
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBOS_nv5Vy60ga7P9xj8XcETV44W2yeXo8",
+            authDomain: "navi-secret-santa-2026.firebaseapp.com",
+            projectId: "navi-secret-santa-2026",
+            storageBucket: "navi-secret-santa-2026.firebasestorage.app",
+            messagingSenderId: "253270561025",
+            appId: "1:253270561025:web:21c8465037190b16d6cb00",
+            measurementId: "G-MMH68N8P6N"
+        };
+
+        let ssoConfig = {
+            firebaseConfig: DEFAULT_FIREBASE_CONFIG,
+            workspaceDomain: 'navi.com',
+            slackWorkspaceUrl: 'https://grid-go-navi.enterprise.slack.com',
+            roomId: 'navi-secret-santa-2026',
+            adminEmails: ['kalpit.sharma@navi.com']
+        };
+
+        let appState = {
+            title: 'NAVI Secret Santa 2026',
+            budget: 'Minimum ₹500',
+            exchangeDate: '23rd December',
+            employees: [],
+            pairings: {},
+            revealed: {}
+        };
+
+        let firebaseApp = null;
+        let firebaseAuth = null;
+        let firebaseDb = null;
+        let firestoreUnsubscribe = null;
+        let isFirebaseLive = false;
+
+        let currentUser = null;      // { email, name, photoURL, isDemo }
+        let currentEmployee = null;  // Matched record from appState.employees
+        let isPrivacyMasked = false;
+        let isAdminUnlocked = false;
+        let showSpoilers = false;
+
+        function loadLocalConfigs() {
+            try {
+                const savedSso = localStorage.getItem(STORAGE_KEY_SSO);
+                if (savedSso) {
+                    ssoConfig = { ...ssoConfig, ...JSON.parse(savedSso) };
+                }
+            } catch (e) {
+                console.warn('Could not read saved SSO config', e);
+            }
+
+            try {
+                const savedState = localStorage.getItem(STORAGE_KEY_STATE);
+                if (savedState) {
+                    const parsed = JSON.parse(savedState);
+                    if (parsed && Array.isArray(parsed.employees) && parsed.employees.length > 0) {
+                        appState = { ...appState, ...parsed };
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not read saved state', e);
+            }
+
+            // First-time initialization with NAVI Lists 1 & 2 and deterministic locked pairings
+            const initialRoster = buildInitialEmployees();
+            appState.employees = initialRoster;
+            appState.pairings = generateFullRosterPairings(initialRoster, true);
+            appState.revealed = {};
+            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
+        }
+
+        async function persistAppState(toastMsg = null) {
+            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
+            updateGlobalMetricsUI();
+
+            if (isFirebaseLive && firebaseDb) {
+                try {
+                    const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
+                    await setDoc(roomRef, appState, { merge: true });
+                } catch (err) {
+                    console.error('Firestore sync error:', err);
+                    showToast('Saved locally (Firestore sync requires auth/permissions).', 'error');
+                    return;
+                }
+            }
+
+            if (toastMsg) showToast(toastMsg, 'success');
+        }
+
+        // =========================================================================
+        // 3. FIREBASE GOOGLE WORKSPACE SSO INITIALIZATION
+        // =========================================================================
+        let isRoomInitializedInFirestore = false;
+
+        function subscribeToFirestoreRoom() {
+            if (!firebaseDb) return;
+            const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
+
+            if (firestoreUnsubscribe) firestoreUnsubscribe();
+            firestoreUnsubscribe = onSnapshot(
+                roomRef,
+                async (docSnap) => {
+                    if (docSnap.exists()) {
+                        isRoomInitializedInFirestore = true;
+                        const remoteData = docSnap.data();
+                        if (remoteData.employees && remoteData.employees.length > 0) {
+                            appState = { ...appState, ...remoteData };
+                            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
+                            updateGlobalMetricsUI();
+                            if (currentUser) resolveCurrentUserSession(currentUser);
+                            if (isAdminUnlocked) renderAdminRoster();
+                        }
+                    } else if (!isRoomInitializedInFirestore && firebaseAuth && firebaseAuth.currentUser) {
+                        // Seed initial room pairings once an authenticated @navi.com user connects
+                        try {
+                            await setDoc(roomRef, appState);
+                            isRoomInitializedInFirestore = true;
+                        } catch (seedErr) {
+                            console.warn('Firestore initial seed deferred until database/rules are active:', seedErr.message);
+                        }
+                    }
+                },
+                (err) => {
+                    // Gracefully handle offline / uninitialized Firestore without breaking Google SSO login
+                    console.warn('Firestore listener notice:', err.message);
+                }
+            );
+        }
+
+        async function initFirebaseIfConfigured() {
+            if (!ssoConfig.firebaseConfig || !ssoConfig.firebaseConfig.apiKey) {
+                isFirebaseLive = false;
+                updateConnectionBadge(false);
+                return;
+            }
+
+            try {
+                if (!firebaseApp) {
+                    firebaseApp = initializeApp(ssoConfig.firebaseConfig);
+                    firebaseAuth = getAuth(firebaseApp);
+                    firebaseDb = getFirestore(firebaseApp);
+                }
+                isFirebaseLive = true;
+                updateConnectionBadge(true);
+
+                // Subscribe to Firestore room document (handles offline/cache gracefully)
+                subscribeToFirestoreRoom();
+
+                onAuthStateChanged(firebaseAuth, (user) => {
+                    if (user) {
+                        const email = (user.email || '').toLowerCase();
+                        const requiredDomain = (ssoConfig.workspaceDomain || 'navi.com').toLowerCase().replace(/^@/, '');
+                        if (requiredDomain && !email.endsWith('@' + requiredDomain)) {
+                            signOut(firebaseAuth);
+                            showLoginError(`Access denied: Please sign in using your @${requiredDomain} Google Workspace account.`);
+                            return;
+                        }
+                        // Re-check Firestore sync once authenticated
+                        subscribeToFirestoreRoom();
+                        resolveCurrentUserSession({
+                            email,
+                            name: user.displayName || email.split('@')[0],
+                            photoURL: user.photoURL || '',
+                            isDemo: false
+                        });
+                    } else if (currentUser && !currentUser.isDemo) {
+                        currentUser = null;
+                        currentEmployee = null;
+                        showLoginScreen();
+                    }
+                });
+            } catch (err) {
+                console.error('Firebase init failed:', err);
+                isFirebaseLive = false;
+                updateConnectionBadge(false);
+            }
+        }
+
+        function updateConnectionBadge(live) {
+            const badge = document.getElementById('connectionStatusBadge');
+            if (!badge) return;
+            if (live) {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Live Google SSO';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Offline Demo Mode';
+            }
+        }
+
+        // =========================================================================
+        // 4. AUTHENTICATION HANDLERS (GOOGLE WORKSPACE + OFFLINE DEMO)
+        // =========================================================================
+        window.signInWithGoogleWorkspace = async function() {
+            hideLoginError();
+            if (!isFirebaseLive || !firebaseAuth) {
+                // Open demo drawer automatically if Firebase is not configured yet
+                const drawer = document.getElementById('offlineDemoDrawer');
+                if (drawer && drawer.classList.contains('hidden')) {
+                    toggleOfflineDemoDrawer();
+                }
+                showLoginError('Live Firebase Google SSO is not configured yet. Click "Google SSO Setup" in the header to connect your Firebase project, or select a colleague below in Offline Demo Mode.');
+                return;
+            }
+
+            try {
+                const provider = new GoogleAuthProvider();
+                const domain = (ssoConfig.workspaceDomain || 'navi.com').replace(/^@/, '');
+                provider.setCustomParameters({
+                    hd: domain,
+                    prompt: 'select_account'
+                });
+                await signInWithPopup(firebaseAuth, provider);
+            } catch (err) {
+                console.error('Google Sign-In Error:', err);
+                showLoginError(err.message || 'Google Workspace sign-in was cancelled or failed.');
+            }
+        };
+
+        window.signInAsDemoUser = function(email) {
+            hideLoginError();
+            const emp = appState.employees.find(e => e.email.toLowerCase() === email.toLowerCase());
+            if (!emp) return;
+            resolveCurrentUserSession({
+                email: emp.email,
+                name: emp.name,
+                photoURL: '',
+                isDemo: true
+            });
+            showToast(`Signed in as ${emp.name} (Offline Preview)`, 'success');
+        };
+
+        window.handleSignOut = async function() {
+            if (isFirebaseLive && firebaseAuth && currentUser && !currentUser.isDemo) {
+                try {
+                    await signOut(firebaseAuth);
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+            currentUser = null;
+            currentEmployee = null;
+            isPrivacyMasked = false;
+            showLoginScreen();
+        };
+
+        function resolveCurrentUserSession(userObj) {
+            currentUser = userObj;
+            updateUserHeaderChip(userObj);
+
+            const match = appState.employees.find(e => e.email.toLowerCase() === userObj.email.toLowerCase());
+            if (!match) {
+                currentEmployee = null;
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('dashboardView').classList.add('hidden');
+                document.getElementById('unregisteredView').classList.remove('hidden');
+                document.getElementById('unregisteredEmail').textContent = userObj.email;
+                return;
+            }
+
+            currentEmployee = match;
+            renderDashboard();
+        }
+
+        // =========================================================================
+        // 5. VIEW RENDERING & GIFT REVEAL INTERACTIONS
+        // =========================================================================
+        function showLoginScreen() {
+            document.getElementById('loginView').classList.remove('hidden');
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('unregisteredView').classList.add('hidden');
+            document.getElementById('userHeaderChip').classList.add('hidden');
+            document.getElementById('userHeaderChip').classList.remove('flex');
+        }
+
+        function updateUserHeaderChip(user) {
+            const chip = document.getElementById('userHeaderChip');
+            chip.classList.remove('hidden');
+            chip.classList.add('flex');
+
+            document.getElementById('headerUserName').textContent = user.name;
+            document.getElementById('headerUserEmail').textContent = user.email;
+
+            const avatarImg = document.getElementById('headerUserAvatar');
+            const initialsEl = document.getElementById('headerUserInitials');
+            if (user.photoURL) {
+                avatarImg.src = user.photoURL;
+                avatarImg.classList.remove('hidden');
+                initialsEl.classList.add('hidden');
+            } else {
+                avatarImg.classList.add('hidden');
+                initialsEl.classList.remove('hidden');
+                initialsEl.textContent = getInitials(user.name);
+            }
+        }
+
+        function renderDashboard() {
+            if (!currentEmployee) return;
+
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('unregisteredView').classList.add('hidden');
+            document.getElementById('dashboardView').classList.remove('hidden');
+
+            const firstName = currentEmployee.name.split(' ')[0];
+            document.getElementById('dashFirstName').textContent = firstName;
+
+            const recipientEmail = appState.pairings[currentEmployee.email];
+            const recipient = appState.employees.find(e => e.email === recipientEmail);
+
+            const flipCard = document.getElementById('giftFlipCard');
+            const privacyBtn = document.getElementById('privacyToggleBtn');
+
+            if (recipient) {
+                document.getElementById('recipientName').textContent = recipient.name;
+                document.getElementById('recipientEmail').textContent = recipient.email;
+                document.getElementById('recipientAvatar').textContent = getInitials(recipient.name);
+                document.getElementById('recipientSlackHandle').innerHTML = `
+                    <i data-lucide="hash" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span>Slack Directory: <strong class="text-slate-200">${recipient.slackId || recipient.email}</strong></span>
+                `;
+            }
+
+            const alreadyRevealed = Boolean(appState.revealed && appState.revealed[currentEmployee.email]);
+            if (alreadyRevealed) {
+                flipCard.classList.add('flipped');
+                privacyBtn.classList.remove('hidden');
+                privacyBtn.classList.add('inline-flex');
+            } else {
+                flipCard.classList.remove('flipped');
+                privacyBtn.classList.add('hidden');
+                privacyBtn.classList.remove('inline-flex');
+            }
+
+            applyPrivacyMaskUI();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.revealMatch = async function() {
+            if (!currentEmployee) return;
+            const flipCard = document.getElementById('giftFlipCard');
+            flipCard.classList.add('flipped');
+
+            const privacyBtn = document.getElementById('privacyToggleBtn');
+            privacyBtn.classList.remove('hidden');
+            privacyBtn.classList.add('inline-flex');
+
+            if (!appState.revealed) appState.revealed = {};
+            appState.revealed[currentEmployee.email] = true;
+            await persistAppState();
+
+            if (window.confetti) {
+                confetti({
+                    particleCount: 90,
+                    spread: 75,
+                    origin: { y: 0.6 },
+                    colors: ['#10B981', '#F59E0B', '#EF4444', '#FFFFFF']
+                });
+            }
+        };
+
+        window.togglePrivacyMask = function() {
+            isPrivacyMasked = !isPrivacyMasked;
+            applyPrivacyMaskUI();
+        };
+
+        function applyPrivacyMaskUI() {
+            const box = document.getElementById('recipientIdentityBox');
+            const label = document.getElementById('privacyBtnLabel');
+            if (!box || !label) return;
+
+            if (isPrivacyMasked) {
+                box.classList.add('blur-md', 'select-none', 'pointer-events-none');
+                label.textContent = 'Show Match';
+            } else {
+                box.classList.remove('blur-md', 'select-none', 'pointer-events-none');
+                label.textContent = 'Hide Match';
+            }
+        }
+
+        // =========================================================================
+        // 6. SLACK DIRECT PROFILE / LOOKUP
+        // =========================================================================
+        window.openRecipientOnSlack = function() {
+            if (!currentEmployee) return;
+            const recipientEmail = appState.pairings[currentEmployee.email];
+            const recipient = appState.employees.find(e => e.email === recipientEmail);
+            if (!recipient) return;
+
+            const baseUrl = (ssoConfig.slackWorkspaceUrl || 'https://grid-go-navi.enterprise.slack.com').replace(/\/$/, '');
+            copyTextToClipboard(recipient.email);
+
+            if (recipient.slackId && /^(U|W)[A-Z0-9]{6,}$/i.test(recipient.slackId.trim())) {
+                window.open(`${baseUrl}/team/${recipient.slackId.trim()}`, '_blank', 'noopener,noreferrer');
+            } else {
+                // Opens Slack Enterprise Grid People Directory pre-searched with their email
+                const encodedQuery = encodeURIComponent(recipient.email);
+                window.open(`${baseUrl}/people?search=${encodedQuery}`, '_blank', 'noopener,noreferrer');
+            }
+            showToast(`Opened NAVI Slack Directory for ${recipient.name} (email copied)!`, 'success');
+        };
+
+        window.copyRecipientEmail = function() {
+            if (!currentEmployee) return;
+            const recipientEmail = appState.pairings[currentEmployee.email];
+            if (!recipientEmail) return;
+            copyTextToClipboard(recipientEmail);
+            showToast(`Copied ${recipientEmail} to clipboard`, 'success');
+        };
+
+        function copyTextToClipboard(text) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+        }
+
+        // =========================================================================
+        // 7. DEMO DRAWER & GLOBAL UI HELPERS
+        // =========================================================================
+        window.toggleOfflineDemoDrawer = function() {
+            const drawer = document.getElementById('offlineDemoDrawer');
+            const chevron = document.getElementById('demoDrawerChevron');
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                drawer.classList.remove('hidden');
+                chevron.style.transform = 'rotate(180deg)';
+                renderDemoUserList();
+            } else {
+                drawer.classList.add('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        };
+
+        window.renderDemoUserList = function() {
+            const container = document.getElementById('demoUserList');
+            const query = (document.getElementById('demoUserSearch')?.value || '').toLowerCase().trim();
+            if (!container) return;
+
+            const filtered = appState.employees.filter(emp =>
+                emp.name.toLowerCase().includes(query) || emp.email.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">No matching colleague found.</p>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(emp => `
+                <button onclick="signInAsDemoUser('${emp.email}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/30 text-left transition cursor-pointer">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-white truncate">${escapeHtml(emp.name)}</p>
+                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(emp.email)}</p>
+                    </div>
+                    <span class="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-medium text-emerald-300">NAVI</span>
+                </button>
+            `).join('');
+        };
+
+        function updateGlobalMetricsUI() {
+            const countEl = document.getElementById('loginParticipantCount');
+            if (countEl) countEl.textContent = `${appState.employees.length} Colleagues`;
+        }
+
+        function showLoginError(msg) {
+            const box = document.getElementById('loginErrorBox');
+            const txt = document.getElementById('loginErrorText');
+            if (box && txt) {
+                txt.textContent = msg;
+                box.classList.remove('hidden');
+            }
+        }
+
+        function hideLoginError() {
+            const box = document.getElementById('loginErrorBox');
+            if (box) box.classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 8. SSO SETUP MODAL & ORGANIZER ADMIN MODAL
+        // =========================================================================
+        window.openSsoSetupModal = function() {
+            document.getElementById('firebaseConfigInput').value = ssoConfig.firebaseConfig ? JSON.stringify(ssoConfig.firebaseConfig, null, 2) : '';
+            document.getElementById('workspaceDomainInput').value = ssoConfig.workspaceDomain || 'navi.com';
+            document.getElementById('slackWorkspaceUrlInput').value = ssoConfig.slackWorkspaceUrl || 'https://grid-go-navi.enterprise.slack.com';
+            document.getElementById('firestoreRoomInput').value = ssoConfig.roomId || 'navi-secret-santa-2026';
+            document.getElementById('adminEmailsInput').value = (ssoConfig.adminEmails || []).join(', ');
+            document.getElementById('ssoSetupModal').classList.remove('hidden');
+        };
+
+        window.closeSsoSetupModal = function() {
+            document.getElementById('ssoSetupModal').classList.add('hidden');
+        };
+
+        window.saveSsoConfig = async function() {
+            const rawJson = document.getElementById('firebaseConfigInput').value.trim();
+            let parsedConfig = null;
+            if (rawJson) {
+                try {
+                    parsedConfig = JSON.parse(rawJson);
+                } catch (e) {
+                    showToast('Invalid Firebase JSON format. Please check brackets and quotes.', 'error');
+                    return;
+                }
+            }
+
+            ssoConfig = {
+                firebaseConfig: parsedConfig,
+                workspaceDomain: document.getElementById('workspaceDomainInput').value.trim() || 'navi.com',
+                slackWorkspaceUrl: document.getElementById('slackWorkspaceUrlInput').value.trim() || 'https://grid-go-navi.enterprise.slack.com',
+                roomId: document.getElementById('firestoreRoomInput').value.trim() || 'navi-secret-santa-2026',
+                adminEmails: document.getElementById('adminEmailsInput').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+            };
+
+            localStorage.setItem(STORAGE_KEY_SSO, JSON.stringify(ssoConfig));
+            closeSsoSetupModal();
+            await initFirebaseIfConfigured();
+            showToast('Google Workspace SSO settings updated!', 'success');
+        };
+
+        window.resetSsoConfig = function() {
+            localStorage.removeItem(STORAGE_KEY_SSO);
+            ssoConfig = {
+                firebaseConfig: DEFAULT_FIREBASE_CONFIG,
+                workspaceDomain: 'navi.com',
+                slackWorkspaceUrl: 'https://grid-go-navi.enterprise.slack.com',
+                roomId: 'navi-secret-santa-2026',
+                adminEmails: ['kalpit.sharma@navi.com']
+            };
+            closeSsoSetupModal();
+            initFirebaseIfConfigured();
+            showToast('Reset to default NAVI Firebase SSO config.', 'success');
+        };
+
+        window.openAdminModal = function() {
+            document.getElementById('adminModal').classList.remove('hidden');
+            // Auto-unlock if signed in user is listed in adminEmails
+            if (currentUser && ssoConfig.adminEmails.includes(currentUser.email.toLowerCase())) {
+                isAdminUnlocked = true;
+            }
+            if (isAdminUnlocked) {
+                document.getElementById('adminPinGate').classList.add('hidden');
+                document.getElementById('adminWorkspace').classList.remove('hidden');
+                renderAdminRoster();
+            } else {
+                document.getElementById('adminPinGate').classList.remove('hidden');
+                document.getElementById('adminWorkspace').classList.add('hidden');
+            }
+        };
+
+        window.closeAdminModal = function() {
+            document.getElementById('adminModal').classList.add('hidden');
+        };
+
+        window.verifyAdminPin = function() {
+            const pin = document.getElementById('adminPinInput').value.trim();
+            if (pin === 'SANTA2026') {
+                isAdminUnlocked = true;
+                document.getElementById('adminPinGate').classList.add('hidden');
+                document.getElementById('adminWorkspace').classList.remove('hidden');
+                renderAdminRoster();
+                showToast('Organizer Admin unlocked', 'success');
+            } else {
+                showToast('Incorrect PIN (Hint: SANTA2026)', 'error');
+            }
+        };
+
+        window.generateSecretSantaPairings = async function() {
+            if (appState.employees.length < 2) {
+                showToast('Need at least 2 employees to generate pairings.', 'error');
+                return;
+            }
+
+            try {
+                const newPairings = generateFullRosterPairings(appState.employees);
+                appState.pairings = newPairings;
+                appState.revealed = {};
+                await persistAppState('Intra-list Secret Santa pairings shuffled & locked!');
+                renderAdminRoster();
+                if (currentEmployee) renderDashboard();
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || 'Could not generate valid pairings.', 'error');
+            }
+        };
+
+        window.toggleSpoilerView = function() {
+            showSpoilers = !showSpoilers;
+            const header = document.getElementById('spoilerColHeader');
+            if (showSpoilers) {
+                header.classList.remove('hidden');
+            } else {
+                header.classList.add('hidden');
+            }
+            renderAdminRoster();
+        };
+
+        window.addEmployee = async function() {
+            const name = document.getElementById('newEmpName').value.trim();
+            const email = document.getElementById('newEmpEmail').value.trim().toLowerCase();
+            const group = document.getElementById('newEmpGroup').value;
+
+            if (!name || !email) {
+                showToast('Please enter both name and @navi.com email.', 'error');
+                return;
+            }
+            if (appState.employees.some(e => e.email === email)) {
+                showToast('This email is already in the roster.', 'error');
+                return;
+            }
+
+            appState.employees.push({ name, email, group, slackId: '' });
+            appState.pairings = generateFullRosterPairings(appState.employees);
+            document.getElementById('newEmpName').value = '';
+            document.getElementById('newEmpEmail').value = '';
+
+            await persistAppState(`Added ${name} to ${group} & refreshed pairings!`);
+            renderAdminRoster();
+        };
+
+        window.removeEmployee = async function(email) {
+            appState.employees = appState.employees.filter(e => e.email !== email);
+            appState.pairings = generateFullRosterPairings(appState.employees);
+            await persistAppState('Removed colleague & refreshed intra-list pairings.');
+            renderAdminRoster();
+        };
+
+        function renderAdminRoster() {
+            const tbody = document.getElementById('adminRosterBody');
+            if (!tbody) return;
+
+            tbody.innerHTML = appState.employees.map(emp => {
+                const revealed = appState.revealed && appState.revealed[emp.email];
+                const gifteeEmail = appState.pairings[emp.email];
+                const giftee = appState.employees.find(e => e.email === gifteeEmail);
+                const gifteeLabel = giftee ? `${giftee.name} (${giftee.group})` : 'Unassigned';
+
+                return `
+                    <tr class="hover:bg-white/5">
+                        <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(emp.name)}</td>
+                        <td class="py-2.5 px-3 text-slate-400">${escapeHtml(emp.email)}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-emerald-300">${escapeHtml(emp.group || 'List 1')}</span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            ${revealed
+                                ? '<span class="text-emerald-400 font-semibold">Unwrapped</span>'
+                                : '<span class="text-slate-500">Pending</span>'}
+                        </td>
+                        <td class="${showSpoilers ? '' : 'hidden'} py-2.5 px-3 text-amber-300 font-medium">
+                            ${escapeHtml(gifteeLabel)}
+                        </td>
+                        <td class="py-2.5 px-3 text-right">
+                            <button onclick="removeEmployee('${emp.email}')" class="text-red-400 hover:text-red-300 text-xs font-medium">Remove</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 9. UTILITIES & AMBIENT SNOWFALL
+        // =========================================================================
+        function getInitials(name) {
+            return (name || 'NS')
+                .split(' ')
+                .filter(Boolean)
+                .slice(0, 2)
+                .map(n => n[0].toUpperCase())
+                .join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            const isErr = type === 'error';
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${
+                isErr
+                    ? 'bg-red-950/90 border-red-500/40 text-red-100'
+                    : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100'
+            }`;
+            toast.innerHTML = `
+                <i data-lucide="${isErr ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 ${isErr ? 'text-red-400' : 'text-emerald-400'} shrink-0"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+            container.appendChild(toast);
+            if (window.lucide) lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        function initSnowfall() {
+            const canvas = document.getElementById('snowCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let flakes = [];
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            for (let i = 0; i < 45; i++) {
+                flakes.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 2.2 + 0.8,
+                    d: Math.random() * 0.6 + 0.2
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.beginPath();
+                for (const f of flakes) {
+                    ctx.moveTo(f.x, f.y);
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
+                }
+                ctx.fill();
+                for (const f of flakes) {
+                    f.y += f.d;
+                    f.x += Math.sin(f.y * 0.01) * 0.3;
+                    if (f.y > canvas.height) {
+                        f.y = -5;
+                        f.x = Math.random() * canvas.width;
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        // Boot Application
+        window.addEventListener('DOMContentLoaded', async () => {
+            loadLocalConfigs();
+            updateGlobalMetricsUI();
+            renderDemoUserList();
+            initSnowfall();
+            if (window.lucide) lucide.createIcons();
+            await initFirebaseIfConfigured();
+        });
+    </script>
+</body>
+</html>
