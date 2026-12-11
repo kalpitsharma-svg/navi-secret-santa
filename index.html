@@ -547,6 +547,10 @@
                         <p class="text-[11px] text-slate-400">List 1 (65) & List 2 (60) shuffle strictly within themselves. Shweta→Kalpit & Arfa↔Salman remain locked.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="syncAllRevealedToGoogleSheet()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/35 text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="sheet" class="w-3.5 h-3.5 text-amber-300"></i>
+                            <span>Sync Unwraps to Sheet</span>
+                        </button>
                         <button onclick="exportAuditCsv()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-semibold flex items-center gap-1.5 transition">
                             <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-300"></i>
                             <span>Download Sheet CSV</span>
@@ -882,6 +886,7 @@
             employees: [],
             pairings: {},
             revealed: {},
+            sheetLogged: {},
             googleSheetWebhookUrl: ''
         };
 
@@ -924,6 +929,7 @@
                 employees,
                 pairings: generateFullRosterPairings(employees, true),
                 revealed: {},
+                sheetLogged: {},
                 googleSheetWebhookUrl: ssoConfig.googleSheetWebhookUrl || ''
             };
         }
@@ -1038,6 +1044,7 @@
                         employees: (data.employees && data.employees.length) ? data.employees : appState.employees,
                         pairings: (data.pairings && Object.keys(data.pairings).length) ? data.pairings : appState.pairings,
                         revealed: data.revealed || {},
+                        sheetLogged: data.sheetLogged || {},
                         googleSheetWebhookUrl: data.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || ''
                     };
                 } else {
@@ -1051,7 +1058,8 @@
                         appState = {
                             ...appState,
                             ...liveData,
-                            revealed: liveData.revealed || {}
+                            revealed: liveData.revealed || {},
+                            sheetLogged: liveData.sheetLogged || {}
                         };
                         updateGlobalMetricsUI();
                         if (currentEmployee) {
@@ -1212,13 +1220,28 @@
             }
 
             if (!appState.revealed) appState.revealed = {};
+            if (!appState.sheetLogged) appState.sheetLogged = {};
+
+            let isNewReveal = false;
             if (!appState.revealed[currentEmployee.email]) {
-                const revealedAt = new Date().toISOString();
-                appState.revealed[currentEmployee.email] = revealedAt;
+                appState.revealed[currentEmployee.email] = new Date().toISOString();
+                isNewReveal = true;
+            }
+
+            if (!appState.sheetLogged[currentEmployee.email]) {
+                const revealedAt = appState.revealed[currentEmployee.email];
                 const gifteeEmail = appState.pairings[currentEmployee.email];
                 const gifteeObj = appState.employees.find(e => e.email === gifteeEmail);
+                const webhookUrl = (appState.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || '').trim();
+                if (webhookUrl) {
+                    await logUnwrapToGoogleSheet(currentEmployee, gifteeObj, revealedAt);
+                    appState.sheetLogged[currentEmployee.email] = true;
+                    isNewReveal = true;
+                }
+            }
+
+            if (isNewReveal) {
                 await persistAppState();
-                await logUnwrapToGoogleSheet(currentEmployee, gifteeObj, revealedAt);
             }
         };
 
@@ -1338,11 +1361,49 @@
             try {
                 appState.pairings = generateFullRosterPairings(appState.employees, false);
                 appState.revealed = {};
+                appState.sheetLogged = {};
                 await persistAppState('Re-shuffled within List 1 & List 2! Custom locks preserved.');
                 renderAdminRoster();
                 if (currentEmployee) renderEmployeeDashboard();
             } catch (err) {
                 showToast(err.message || 'Could not generate valid intra-list shuffle.', 'error');
+            }
+        };
+
+        window.syncAllRevealedToGoogleSheet = async function() {
+            if (!isCurrentUserAdmin()) return;
+            const webhookUrl = (appState.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || '').trim();
+            if (!webhookUrl) {
+                showToast('Please paste your Google Sheet Apps Script URL in Configure Firebase / Domain first.', 'error');
+                openSsoSetupModal();
+                return;
+            }
+
+            if (!appState.revealed) appState.revealed = {};
+            if (!appState.sheetLogged) appState.sheetLogged = {};
+
+            const revealedEmails = Object.keys(appState.revealed);
+            if (revealedEmails.length === 0) {
+                showToast('No colleagues have unwrapped their match yet.', 'info');
+                return;
+            }
+
+            let syncedCount = 0;
+            for (const email of revealedEmails) {
+                if (appState.sheetLogged[email]) continue;
+                const giver = appState.employees.find(e => e.email === email);
+                if (!giver) continue;
+                const gifteeEmail = appState.pairings[email];
+                const giftee = appState.employees.find(e => e.email === gifteeEmail);
+                await logUnwrapToGoogleSheet(giver, giftee, appState.revealed[email]);
+                appState.sheetLogged[email] = true;
+                syncedCount++;
+            }
+
+            if (syncedCount > 0) {
+                await persistAppState(`Synced ${syncedCount} unwrap record(s) to your Google Sheet!`);
+            } else {
+                showToast('All unwrapped entries are already synced to your Google Sheet!', 'info');
             }
         };
 
