@@ -474,6 +474,12 @@
                         <input id="adminEmailsInput" type="text" placeholder="hr@navi.com, admin@navi.com" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-emerald-400">
                     </div>
                 </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-200 mb-1.5">6. Google Sheet Apps Script Webhook URL (Auto-Log Unwraps)</label>
+                    <input id="googleSheetWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-emerald-200 font-mono text-[11px] focus:outline-none focus:border-emerald-400">
+                    <p class="text-[10px] text-slate-400 mt-1">Logs Timestamp, Giver Name, Giver Email, Group, Giftee Name & Giftee Email to your Google Sheet on every unwrap.</p>
+                </div>
             </div>
 
             <div class="flex flex-wrap items-center justify-end gap-2.5 mt-6 pt-4 border-t border-white/10">
@@ -541,6 +547,10 @@
                         <p class="text-[11px] text-slate-400">List 1 (65) & List 2 (60) shuffle strictly within themselves. Shweta→Kalpit & Arfa↔Salman remain locked.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportAuditCsv()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-300"></i>
+                            <span>Download Sheet CSV</span>
+                        </button>
                         <button onclick="generateSecretSantaPairings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
                             <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
                             <span>Re-Shuffle Within Lists</span>
@@ -861,7 +871,8 @@
             workspaceDomain: 'navi.com',
             slackWorkspaceUrl: 'https://grid-go-navi.enterprise.slack.com',
             roomId: 'navi-secret-santa-2026',
-            adminEmails: ['kalpit.sharma@navi.com']
+            adminEmails: ['kalpit.sharma@navi.com'],
+            googleSheetWebhookUrl: ''
         };
 
         let appState = {
@@ -870,26 +881,51 @@
             exchangeDate: '23rd December',
             employees: [],
             pairings: {},
-            revealed: {}
+            revealed: {},
+            googleSheetWebhookUrl: ''
         };
 
         let firebaseApp = null;
         let firebaseAuth = null;
         let firebaseDb = null;
-        let firestoreUnsubscribe = null;
         let isFirebaseLive = false;
+        let unsubscribeSnapshot = null;
 
-        let currentUser = null;      // { email, name, photoURL }
-        let currentEmployee = null;  // Matched record from appState.employees
+        let currentUser = null;
+        let currentEmployee = null;
         let isPrivacyMasked = false;
-        let isAdminUnlocked = false;
         let showSpoilers = false;
 
-        function initializeRosterState() {
-            const initialRoster = buildInitialEmployees();
-            appState.employees = initialRoster;
-            appState.pairings = generateFullRosterPairings(initialRoster, true);
-            appState.revealed = {};
+        function isCurrentUserAdmin() {
+            const email = (currentUser && currentUser.email ? currentUser.email : '').toLowerCase();
+            if (!email) return false;
+            const admins = (ssoConfig.adminEmails || ['kalpit.sharma@navi.com']).map(e => e.toLowerCase());
+            return admins.includes(email);
+        }
+
+        function updateAdminVisibility() {
+            const adminBtn = document.getElementById('adminToggleBtn');
+            if (!adminBtn) return;
+            if (isCurrentUserAdmin()) {
+                adminBtn.classList.remove('hidden');
+                adminBtn.classList.add('inline-flex');
+            } else {
+                adminBtn.classList.add('hidden');
+                adminBtn.classList.remove('inline-flex');
+            }
+        }
+
+        function initializeDefaultState() {
+            const employees = buildInitialEmployees();
+            appState = {
+                title: 'NAVI Secret Santa 2026',
+                budget: 'Minimum ₹500',
+                exchangeDate: '23rd December',
+                employees,
+                pairings: generateFullRosterPairings(employees, true),
+                revealed: {},
+                googleSheetWebhookUrl: ssoConfig.googleSheetWebhookUrl || ''
+            };
         }
 
         async function persistAppState(toastMsg = null) {
@@ -909,244 +945,234 @@
             if (toastMsg) showToast(toastMsg, 'success');
         }
 
-        // =========================================================================
-        // 3. FIREBASE GOOGLE WORKSPACE SSO INITIALIZATION
-        // =========================================================================
-        let isRoomInitializedInFirestore = false;
+        async function logUnwrapToGoogleSheet(giverEmp, gifteeEmp, revealedAtIso) {
+            const webhookUrl = (appState.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || '').trim();
+            if (!webhookUrl) return;
 
-        function subscribeToFirestoreRoom() {
-            if (!firebaseDb || !firebaseAuth || !firebaseAuth.currentUser) return;
-            const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
+            const payload = {
+                timestamp: revealedAtIso,
+                giverName: giverEmp.name || '',
+                giverEmail: giverEmp.email || '',
+                group: giverEmp.group || '',
+                gifteeName: gifteeEmp ? gifteeEmp.name : 'Unassigned',
+                gifteeEmail: gifteeEmp ? gifteeEmp.email : ''
+            };
 
-            if (firestoreUnsubscribe) firestoreUnsubscribe();
-            firestoreUnsubscribe = onSnapshot(
-                roomRef,
-                async (docSnap) => {
-                    if (docSnap.exists()) {
-                        isRoomInitializedInFirestore = true;
-                        const remoteData = docSnap.data();
-                        if (remoteData.employees && remoteData.employees.length > 0) {
-                            appState = { ...appState, ...remoteData };
-                            updateGlobalMetricsUI();
-                            if (currentUser) resolveCurrentUserSession(currentUser);
-                            if (isAdminUnlocked) renderAdminRoster();
-                        }
-                    } else if (!isRoomInitializedInFirestore) {
-                        try {
-                            await setDoc(roomRef, appState);
-                            isRoomInitializedInFirestore = true;
-                        } catch (seedErr) {
-                            console.warn('Firestore initial seed deferred until database/rules are active:', seedErr.message);
-                        }
-                    }
-                },
-                (err) => {
-                    console.warn('Firestore listener notice:', err.message);
-                }
-            );
+            try {
+                await fetch(webhookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                console.warn('Google Sheet webhook log failed:', err);
+            }
         }
 
+        // =========================================================================
+        // 3. FIREBASE AUTHENTICATION & REAL-TIME FIRESTORE LISTENER
+        // =========================================================================
         async function initFirebaseIfConfigured() {
+            const badge = document.getElementById('connectionStatusBadge');
             if (!ssoConfig.firebaseConfig || !ssoConfig.firebaseConfig.apiKey) {
                 isFirebaseLive = false;
-                updateConnectionBadge(false);
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Google Workspace SSO';
+                }
                 return;
             }
 
             try {
-                if (!firebaseApp) {
-                    firebaseApp = initializeApp(ssoConfig.firebaseConfig);
-                    firebaseAuth = getAuth(firebaseApp);
-                    firebaseDb = getFirestore(firebaseApp);
-                }
+                firebaseApp = initializeApp(ssoConfig.firebaseConfig);
+                firebaseAuth = getAuth(firebaseApp);
+                firebaseDb = getFirestore(firebaseApp);
                 isFirebaseLive = true;
-                updateConnectionBadge(true);
 
-                onAuthStateChanged(firebaseAuth, (user) => {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Google SSO';
+                }
+
+                onAuthStateChanged(firebaseAuth, async (user) => {
                     if (user) {
                         const email = (user.email || '').toLowerCase();
-                        const requiredDomain = (ssoConfig.workspaceDomain || 'navi.com').toLowerCase().replace(/^@/, '');
-                        if (requiredDomain && !email.endsWith('@' + requiredDomain)) {
-                            signOut(firebaseAuth);
-                            showLoginError(`Access denied: Please sign in using your @${requiredDomain} Google Workspace account.`);
+                        const domain = (ssoConfig.workspaceDomain || 'navi.com').toLowerCase();
+                        if (!email.endsWith('@' + domain)) {
+                            await signOut(firebaseAuth);
+                            showLoginError(`Access denied: Please sign in using your @${domain} Google Workspace account.`);
                             return;
                         }
-                        subscribeToFirestoreRoom();
-                        resolveCurrentUserSession({
-                            email,
+                        await attachFirestoreRoomListener();
+                        completeUserLogin({
                             name: user.displayName || email.split('@')[0],
+                            email,
                             photoURL: user.photoURL || ''
                         });
                     } else {
-                        currentUser = null;
-                        currentEmployee = null;
-                        showLoginScreen();
+                        if (unsubscribeSnapshot) {
+                            unsubscribeSnapshot();
+                            unsubscribeSnapshot = null;
+                        }
+                        showLoginView();
                     }
                 });
             } catch (err) {
-                console.error('Firebase init failed:', err);
+                console.error('Firebase init error:', err);
                 isFirebaseLive = false;
-                updateConnectionBadge(false);
+                showToast('Firebase config error. Check SSO settings.', 'error');
             }
         }
 
-        function updateConnectionBadge(live) {
-            const badge = document.getElementById('connectionStatusBadge');
-            if (!badge) return;
-            if (live) {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Verified SSO Active';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Connecting SSO...';
+        async function attachFirestoreRoomListener() {
+            if (!firebaseDb) return;
+            const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
+            try {
+                const snap = await getDoc(roomRef);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    appState = {
+                        ...appState,
+                        ...data,
+                        employees: (data.employees && data.employees.length) ? data.employees : appState.employees,
+                        pairings: (data.pairings && Object.keys(data.pairings).length) ? data.pairings : appState.pairings,
+                        revealed: data.revealed || {},
+                        googleSheetWebhookUrl: data.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || ''
+                    };
+                } else {
+                    await setDoc(roomRef, appState);
+                }
+
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+                unsubscribeSnapshot = onSnapshot(roomRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const liveData = docSnap.data();
+                        appState = {
+                            ...appState,
+                            ...liveData,
+                            revealed: liveData.revealed || {}
+                        };
+                        updateGlobalMetricsUI();
+                        if (currentEmployee) {
+                            renderEmployeeDashboard();
+                        }
+                        if (!document.getElementById('adminWorkspace').classList.contains('hidden')) {
+                            renderAdminRoster();
+                        }
+                    }
+                });
+            } catch (err) {
+                console.error('Firestore room error:', err);
             }
         }
 
-        function isCurrentUserAdmin() {
-            if (!currentUser || !currentUser.email) return false;
-            const email = currentUser.email.toLowerCase();
-            return email === 'kalpit.sharma@navi.com' || (ssoConfig.adminEmails || []).includes(email);
-        }
-
-        function updateAdminVisibility() {
-            const adminBtn = document.getElementById('adminToggleBtn');
-            if (!adminBtn) return;
-            if (isCurrentUserAdmin()) {
-                adminBtn.classList.remove('hidden');
-                adminBtn.classList.add('inline-flex');
-            } else {
-                adminBtn.classList.add('hidden');
-                adminBtn.classList.remove('inline-flex');
-                isAdminUnlocked = false;
-                closeAdminModal();
-                closeSsoSetupModal();
-            }
-        }
-
-        // =========================================================================
-        // 4. AUTHENTICATION HANDLERS (GOOGLE WORKSPACE SSO)
-        // =========================================================================
         window.signInWithGoogleWorkspace = async function() {
             hideLoginError();
             if (!isFirebaseLive || !firebaseAuth) {
-                showLoginError('Google Workspace SSO is currently unavailable. Please refresh and try again.');
+                showLoginError('Google Workspace SSO is not initialized. Please contact the organizer.');
                 return;
             }
 
             try {
                 const provider = new GoogleAuthProvider();
-                const domain = (ssoConfig.workspaceDomain || 'navi.com').replace(/^@/, '');
                 provider.setCustomParameters({
-                    hd: domain,
+                    hd: ssoConfig.workspaceDomain || 'navi.com',
                     prompt: 'select_account'
                 });
                 await signInWithPopup(firebaseAuth, provider);
             } catch (err) {
-                console.error('Google Sign-In Error:', err);
-                if (err.code === 'auth/unauthorized-domain') {
-                    const currentHost = window.location.hostname || 'this host';
-                    showLoginError(`Domain "${currentHost}" is not authorized yet. Please contact the event organizer.`);
-                } else {
-                    showLoginError(err.message || 'Google Workspace sign-in was cancelled or failed.');
+                console.error('Google Sign-In error:', err);
+                if (err.code !== 'auth/popup-closed-by-user') {
+                    showLoginError(err.message || 'Google Workspace sign-in failed.');
                 }
             }
         };
 
         window.handleSignOut = async function() {
-            if (isFirebaseLive && firebaseAuth) {
-                try {
-                    await signOut(firebaseAuth);
-                } catch (e) {
-                    console.error(e);
-                }
+            if (isFirebaseLive && firebaseAuth && firebaseAuth.currentUser) {
+                await signOut(firebaseAuth);
             }
             currentUser = null;
             currentEmployee = null;
             isPrivacyMasked = false;
-            updateAdminVisibility();
-            showLoginScreen();
+            showLoginView();
+            showToast('Signed out securely.', 'info');
         };
 
-        function resolveCurrentUserSession(userObj) {
+        // =========================================================================
+        // 4. VIEW ROUTING & EMPLOYEE DASHBOARD RENDERING
+        // =========================================================================
+        function completeUserLogin(userObj) {
             currentUser = userObj;
-            updateUserHeaderChip(userObj);
             updateAdminVisibility();
 
-            const match = appState.employees.find(e => e.email.toLowerCase() === userObj.email.toLowerCase());
-            if (!match) {
-                currentEmployee = null;
-                document.getElementById('loginView').classList.add('hidden');
-                document.getElementById('dashboardView').classList.add('hidden');
-                document.getElementById('unregisteredView').classList.remove('hidden');
-                document.getElementById('unregisteredEmail').textContent = userObj.email;
-                return;
-            }
-
-            currentEmployee = match;
-            renderDashboard();
-        }
-
-        // =========================================================================
-        // 5. DASHBOARD RENDERING, GIFT REVEAL & SLACK LOOKUP
-        // =========================================================================
-        function showLoginScreen() {
-            document.getElementById('loginView').classList.remove('hidden');
-            document.getElementById('unregisteredView').classList.add('hidden');
-            document.getElementById('dashboardView').classList.add('hidden');
-            updateAdminVisibility();
             const chip = document.getElementById('userHeaderChip');
-            if (chip) {
-                chip.classList.add('hidden');
-                chip.classList.remove('flex');
-            }
-        }
-
-        function updateUserHeaderChip(userObj) {
-            const chip = document.getElementById('userHeaderChip');
-            if (!chip) return;
             chip.classList.remove('hidden');
             chip.classList.add('flex');
 
-            document.getElementById('headerUserName').textContent = userObj.name || 'NAVI Colleague';
-            document.getElementById('headerUserEmail').textContent = userObj.email || '';
+            document.getElementById('headerUserName').textContent = userObj.name;
+            document.getElementById('headerUserEmail').textContent = userObj.email;
 
             const avatarImg = document.getElementById('headerUserAvatar');
-            const initialsBox = document.getElementById('headerUserInitials');
+            const initialsDiv = document.getElementById('headerUserInitials');
             if (userObj.photoURL) {
                 avatarImg.src = userObj.photoURL;
                 avatarImg.classList.remove('hidden');
-                initialsBox.classList.add('hidden');
+                initialsDiv.classList.add('hidden');
             } else {
                 avatarImg.classList.add('hidden');
-                initialsBox.classList.remove('hidden');
-                initialsBox.textContent = getInitials(userObj.name);
+                initialsDiv.classList.remove('hidden');
+                initialsDiv.textContent = getInitials(userObj.name);
             }
-        }
 
-        function renderDashboard() {
-            if (!currentEmployee) return;
+            const emp = appState.employees.find(e => e.email.toLowerCase() === userObj.email.toLowerCase());
+            if (!emp) {
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('dashboardView').classList.add('hidden');
+                document.getElementById('unregisteredEmail').textContent = userObj.email;
+                document.getElementById('unregisteredView').classList.remove('hidden');
+                return;
+            }
 
+            currentEmployee = emp;
             document.getElementById('loginView').classList.add('hidden');
             document.getElementById('unregisteredView').classList.add('hidden');
             document.getElementById('dashboardView').classList.remove('hidden');
 
-            const firstName = (currentEmployee.name || 'Santa').split(' ')[0];
+            renderEmployeeDashboard();
+        }
+
+        function showLoginView() {
+            currentUser = null;
+            currentEmployee = null;
+            updateAdminVisibility();
+            document.getElementById('userHeaderChip').classList.add('hidden');
+            document.getElementById('userHeaderChip').classList.remove('flex');
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('unregisteredView').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+        }
+
+        function renderEmployeeDashboard() {
+            if (!currentEmployee) return;
+
+            const firstName = currentEmployee.name.split(' ')[0];
             document.getElementById('dashFirstName').textContent = firstName;
+            document.getElementById('cardBudgetText').textContent = appState.budget || 'Minimum ₹500';
+            document.getElementById('cardDateText').textContent = appState.exchangeDate || '23rd December';
 
             const gifteeEmail = appState.pairings[currentEmployee.email];
             const giftee = appState.employees.find(e => e.email === gifteeEmail);
 
             if (giftee) {
+                document.getElementById('recipientAvatar').textContent = getInitials(giftee.name);
                 document.getElementById('recipientName').textContent = giftee.name;
                 document.getElementById('recipientEmail').textContent = giftee.email;
-                document.getElementById('recipientAvatar').textContent = getInitials(giftee.name);
                 document.getElementById('recipientSlackHandle').innerHTML = `
                     <i data-lucide="hash" class="w-3.5 h-3.5 text-amber-400"></i>
-                    <span>Slack Directory: <strong class="text-slate-200">${escapeHtml(giftee.email)}</strong></span>
+                    <span>Slack Directory: <strong class="text-slate-200">${giftee.slackId || giftee.email}</strong></span>
                 `;
-            } else {
-                document.getElementById('recipientName').textContent = 'Assignment Pending';
-                document.getElementById('recipientEmail').textContent = 'Ask Organizer Admin to shuffle';
             }
 
             const alreadyRevealed = Boolean(appState.revealed && appState.revealed[currentEmployee.email]);
@@ -1156,12 +1182,14 @@
             if (alreadyRevealed) {
                 flipCard.classList.add('flipped');
                 privacyBtn.classList.remove('hidden');
+                privacyBtn.classList.add('inline-flex');
             } else {
                 flipCard.classList.remove('flipped');
                 privacyBtn.classList.add('hidden');
+                privacyBtn.classList.remove('inline-flex');
             }
 
-            if (window.lucide) lucide.createIcons();
+            lucide.createIcons();
         }
 
         window.revealMatch = async function() {
@@ -1169,7 +1197,10 @@
 
             const flipCard = document.getElementById('giftFlipCard');
             flipCard.classList.add('flipped');
-            document.getElementById('privacyToggleBtn').classList.remove('hidden');
+
+            const privacyBtn = document.getElementById('privacyToggleBtn');
+            privacyBtn.classList.remove('hidden');
+            privacyBtn.classList.add('inline-flex');
 
             if (typeof confetti === 'function') {
                 confetti({
@@ -1182,8 +1213,12 @@
 
             if (!appState.revealed) appState.revealed = {};
             if (!appState.revealed[currentEmployee.email]) {
-                appState.revealed[currentEmployee.email] = new Date().toISOString();
+                const revealedAt = new Date().toISOString();
+                appState.revealed[currentEmployee.email] = revealedAt;
+                const gifteeEmail = appState.pairings[currentEmployee.email];
+                const gifteeObj = appState.employees.find(e => e.email === gifteeEmail);
                 await persistAppState();
+                await logUnwrapToGoogleSheet(currentEmployee, gifteeObj, revealedAt);
             }
         };
 
@@ -1196,13 +1231,13 @@
             if (isPrivacyMasked) {
                 box.classList.add('blur-md', 'select-none');
                 label.textContent = 'Show Match';
-                if (icon) icon.setAttribute('data-lucide', 'eye');
+                icon.setAttribute('data-lucide', 'eye');
             } else {
                 box.classList.remove('blur-md', 'select-none');
                 label.textContent = 'Hide Match';
-                if (icon) icon.setAttribute('data-lucide', 'eye-off');
+                icon.setAttribute('data-lucide', 'eye-off');
             }
-            if (window.lucide) lucide.createIcons();
+            lucide.createIcons();
         };
 
         window.copyRecipientEmail = function() {
@@ -1214,39 +1249,14 @@
             tempInput.value = gifteeEmail;
             document.body.appendChild(tempInput);
             tempInput.select();
-            try {
-                document.execCommand('copy');
-                showToast(`Copied ${gifteeEmail} — paste in NAVI Slack search!`, 'success');
-            } catch (e) {
-                showToast(`Email: ${gifteeEmail}`, 'success');
-            }
+            document.execCommand('copy');
             document.body.removeChild(tempInput);
+
+            showToast(`Copied ${gifteeEmail} to clipboard — paste in Slack search!`, 'success');
         };
 
         // =========================================================================
-        // 7. GLOBAL UI HELPERS
-        // =========================================================================
-        function updateGlobalMetricsUI() {
-            const countEl = document.getElementById('loginParticipantCount');
-            if (countEl) countEl.textContent = `${appState.employees.length} Colleagues`;
-        }
-
-        function showLoginError(msg) {
-            const box = document.getElementById('loginErrorBox');
-            const txt = document.getElementById('loginErrorText');
-            if (box && txt) {
-                txt.textContent = msg;
-                box.classList.remove('hidden');
-            }
-        }
-
-        function hideLoginError() {
-            const box = document.getElementById('loginErrorBox');
-            if (box) box.classList.add('hidden');
-        }
-
-        // =========================================================================
-        // 8. SSO SETUP MODAL & ORGANIZER ADMIN MODAL
+        // 5. SSO SETUP & ORGANIZER ADMIN CONTROLS (RESTRICTED TO KALPIT)
         // =========================================================================
         window.openSsoSetupModal = function() {
             if (!isCurrentUserAdmin()) return;
@@ -1255,6 +1265,7 @@
             document.getElementById('slackWorkspaceUrlInput').value = ssoConfig.slackWorkspaceUrl || 'https://grid-go-navi.enterprise.slack.com';
             document.getElementById('firestoreRoomInput').value = ssoConfig.roomId || 'navi-secret-santa-2026';
             document.getElementById('adminEmailsInput').value = (ssoConfig.adminEmails || []).join(', ');
+            document.getElementById('googleSheetWebhookInput').value = appState.googleSheetWebhookUrl || ssoConfig.googleSheetWebhookUrl || '';
             document.getElementById('ssoSetupModal').classList.remove('hidden');
         };
 
@@ -1274,47 +1285,36 @@
                 }
             }
 
+            const webhookUrl = document.getElementById('googleSheetWebhookInput').value.trim();
             ssoConfig = {
                 firebaseConfig: parsedConfig,
                 workspaceDomain: document.getElementById('workspaceDomainInput').value.trim() || 'navi.com',
                 slackWorkspaceUrl: document.getElementById('slackWorkspaceUrlInput').value.trim() || 'https://grid-go-navi.enterprise.slack.com',
                 roomId: document.getElementById('firestoreRoomInput').value.trim() || 'navi-secret-santa-2026',
-                adminEmails: document.getElementById('adminEmailsInput').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+                adminEmails: document.getElementById('adminEmailsInput').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+                googleSheetWebhookUrl: webhookUrl
             };
+            appState.googleSheetWebhookUrl = webhookUrl;
 
             closeSsoSetupModal();
             await initFirebaseIfConfigured();
-            showToast('Google Workspace SSO settings updated!', 'success');
+            await persistAppState('Google Workspace SSO & Sheet logging settings saved!');
         };
 
-        window.resetSsoConfig = function() {
-            ssoConfig = {
-                firebaseConfig: DEFAULT_FIREBASE_CONFIG,
-                workspaceDomain: 'navi.com',
-                slackWorkspaceUrl: 'https://grid-go-navi.enterprise.slack.com',
-                roomId: 'navi-secret-santa-2026',
-                adminEmails: ['kalpit.sharma@navi.com']
-            };
+        window.resetSsoConfig = async function() {
+            ssoConfig.firebaseConfig = null;
+            isFirebaseLive = false;
             closeSsoSetupModal();
-            initFirebaseIfConfigured();
-            showToast('Reset to default NAVI Firebase SSO config.', 'success');
+            await initFirebaseIfConfigured();
+            showToast('Reset SSO configuration.', 'info');
         };
 
         window.openAdminModal = function() {
             if (!isCurrentUserAdmin()) return;
             document.getElementById('adminModal').classList.remove('hidden');
-            // Auto-unlock for verified organizer admin (kalpit.sharma@navi.com)
-            if (isCurrentUserAdmin()) {
-                isAdminUnlocked = true;
-            }
-            if (isAdminUnlocked) {
-                document.getElementById('adminPinGate').classList.add('hidden');
-                document.getElementById('adminWorkspace').classList.remove('hidden');
-                renderAdminRoster();
-            } else {
-                document.getElementById('adminPinGate').classList.remove('hidden');
-                document.getElementById('adminWorkspace').classList.add('hidden');
-            }
+            document.getElementById('adminPinGate').classList.add('hidden');
+            document.getElementById('adminWorkspace').classList.remove('hidden');
+            renderAdminRoster();
         };
 
         window.closeAdminModal = function() {
@@ -1322,34 +1322,27 @@
         };
 
         window.verifyAdminPin = function() {
+            if (!isCurrentUserAdmin()) return;
             const pin = document.getElementById('adminPinInput').value.trim();
             if (pin === 'SANTA2026') {
-                isAdminUnlocked = true;
                 document.getElementById('adminPinGate').classList.add('hidden');
                 document.getElementById('adminWorkspace').classList.remove('hidden');
                 renderAdminRoster();
-                showToast('Organizer Admin unlocked', 'success');
             } else {
-                showToast('Incorrect PIN (Hint: SANTA2026)', 'error');
+                showToast('Incorrect Organizer PIN.', 'error');
             }
         };
 
         window.generateSecretSantaPairings = async function() {
-            if (appState.employees.length < 2) {
-                showToast('Need at least 2 employees to generate pairings.', 'error');
-                return;
-            }
-
+            if (!isCurrentUserAdmin()) return;
             try {
-                const newPairings = generateFullRosterPairings(appState.employees);
-                appState.pairings = newPairings;
+                appState.pairings = generateFullRosterPairings(appState.employees, false);
                 appState.revealed = {};
-                await persistAppState('Intra-list Secret Santa pairings shuffled & locked!');
+                await persistAppState('Re-shuffled within List 1 & List 2! Custom locks preserved.');
                 renderAdminRoster();
-                if (currentEmployee) renderDashboard();
+                if (currentEmployee) renderEmployeeDashboard();
             } catch (err) {
-                console.error(err);
-                showToast(err.message || 'Could not generate valid pairings.', 'error');
+                showToast(err.message || 'Could not generate valid intra-list shuffle.', 'error');
             }
         };
 
@@ -1364,72 +1357,120 @@
             renderAdminRoster();
         };
 
+        window.exportAuditCsv = function() {
+            if (!isCurrentUserAdmin()) return;
+            const rows = [
+                ['Status', 'Unwrapped At', 'Giver Name', 'Giver Email', 'Group', 'Assigned Giftee Name', 'Assigned Giftee Email']
+            ];
+            for (const emp of appState.employees) {
+                const revealedAt = (appState.revealed && appState.revealed[emp.email]) || '';
+                const gifteeEmail = appState.pairings[emp.email] || '';
+                const giftee = appState.employees.find(e => e.email === gifteeEmail);
+                rows.push([
+                    revealedAt ? 'Unwrapped' : 'Pending',
+                    revealedAt,
+                    emp.name,
+                    emp.email,
+                    emp.group || '',
+                    giftee ? giftee.name : '',
+                    gifteeEmail
+                ]);
+            }
+            const csvContent = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'NAVI_Secret_Santa_2026_Log.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Downloaded Secret Santa log CSV!', 'success');
+        };
+
         window.addEmployee = async function() {
+            if (!isCurrentUserAdmin()) return;
             const name = document.getElementById('newEmpName').value.trim();
             const email = document.getElementById('newEmpEmail').value.trim().toLowerCase();
             const group = document.getElementById('newEmpGroup').value;
 
-            if (!name || !email) {
-                showToast('Please enter both name and @navi.com email.', 'error');
+            if (!name || !email || !email.includes('@')) {
+                showToast('Please enter a valid name and @navi.com email.', 'error');
                 return;
             }
             if (appState.employees.some(e => e.email === email)) {
-                showToast('This email is already in the roster.', 'error');
+                showToast('This colleague is already in the roster.', 'error');
                 return;
             }
 
             appState.employees.push({ name, email, group, slackId: '' });
-            appState.pairings = generateFullRosterPairings(appState.employees);
+            appState.pairings = generateFullRosterPairings(appState.employees, false);
             document.getElementById('newEmpName').value = '';
             document.getElementById('newEmpEmail').value = '';
 
-            await persistAppState(`Added ${name} to ${group} & refreshed pairings!`);
+            await persistAppState(`Added ${name} to ${group} and updated intra-list pairings!`);
             renderAdminRoster();
         };
 
         window.removeEmployee = async function(email) {
+            if (!isCurrentUserAdmin()) return;
             appState.employees = appState.employees.filter(e => e.email !== email);
-            appState.pairings = generateFullRosterPairings(appState.employees);
-            await persistAppState('Removed colleague & refreshed intra-list pairings.');
+            appState.pairings = generateFullRosterPairings(appState.employees, false);
+            await persistAppState('Colleague removed & pairings re-balanced.');
             renderAdminRoster();
         };
 
         function renderAdminRoster() {
             const tbody = document.getElementById('adminRosterBody');
             if (!tbody) return;
+            tbody.innerHTML = '';
 
-            tbody.innerHTML = appState.employees.map(emp => {
-                const revealed = appState.revealed && appState.revealed[emp.email];
+            for (const emp of appState.employees) {
+                const isRevealed = Boolean(appState.revealed && appState.revealed[emp.email]);
                 const gifteeEmail = appState.pairings[emp.email];
                 const giftee = appState.employees.find(e => e.email === gifteeEmail);
-                const gifteeLabel = giftee ? `${giftee.name} (${giftee.group})` : 'Unassigned';
 
-                return `
-                    <tr class="hover:bg-white/5">
-                        <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(emp.name)}</td>
-                        <td class="py-2.5 px-3 text-slate-400">${escapeHtml(emp.email)}</td>
-                        <td class="py-2.5 px-3">
-                            <span class="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-emerald-300">${escapeHtml(emp.group || 'List 1')}</span>
-                        </td>
-                        <td class="py-2.5 px-3">
-                            ${revealed
-                                ? '<span class="text-emerald-400 font-semibold">Unwrapped</span>'
-                                : '<span class="text-slate-500">Pending</span>'}
-                        </td>
-                        <td class="${showSpoilers ? '' : 'hidden'} py-2.5 px-3 text-amber-300 font-medium">
-                            ${escapeHtml(gifteeLabel)}
-                        </td>
-                        <td class="py-2.5 px-3 text-right">
-                            <button onclick="removeEmployee('${emp.email}')" class="text-red-400 hover:text-red-300 text-xs font-medium">Remove</button>
-                        </td>
-                    </tr>
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-white/5 transition';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-medium text-white">${emp.name}</td>
+                    <td class="py-2.5 px-3 text-slate-300">${emp.email}</td>
+                    <td class="py-2.5 px-3 text-emerald-300 font-medium">${emp.group || 'List 1'}</td>
+                    <td class="py-2.5 px-3">
+                        ${isRevealed
+                            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">Unwrapped</span>'
+                            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/20 text-slate-400">Pending</span>'}
+                    </td>
+                    <td class="${showSpoilers ? '' : 'hidden'} py-2.5 px-3 font-semibold text-amber-300">
+                        ${giftee ? `${giftee.name} (${giftee.email})` : 'Unassigned'}
+                    </td>
+                    <td class="py-2.5 px-3 text-right">
+                        <button onclick="removeEmployee('${emp.email}')" class="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-300 transition" title="Remove">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
                 `;
-            }).join('');
+                tbody.appendChild(tr);
+            }
+            lucide.createIcons();
         }
 
         // =========================================================================
-        // 9. UTILITIES & AMBIENT SNOWFALL
+        // 6. UI HELPERS, TOASTS & AMBIENT SNOWFALL
         // =========================================================================
+        function updateGlobalMetricsUI() {
+            const titleEl = document.getElementById('navEventTitle');
+            const heroEl = document.getElementById('loginHeroTitle');
+            const dateEl = document.getElementById('loginDateDisplay');
+            const budgetEl = document.getElementById('loginBudgetDisplay');
+
+            if (titleEl) titleEl.textContent = appState.title;
+            if (heroEl) heroEl.textContent = appState.title;
+            if (dateEl) dateEl.textContent = appState.exchangeDate;
+            if (budgetEl) budgetEl.textContent = appState.budget;
+        }
+
         function getInitials(name) {
             return (name || 'NS')
                 .split(' ')
@@ -1439,79 +1480,77 @@
                 .join('');
         }
 
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
+        function showLoginError(msg) {
+            const box = document.getElementById('loginErrorBox');
+            document.getElementById('loginErrorText').textContent = msg;
+            box.classList.remove('hidden');
+            lucide.createIcons();
         }
 
-        function showToast(message, type = 'success') {
+        function hideLoginError() {
+            document.getElementById('loginErrorBox').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             if (!container) return;
-
             const toast = document.createElement('div');
-            const isErr = type === 'error';
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${
-                isErr
-                    ? 'bg-red-950/90 border-red-500/40 text-red-100'
-                    : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100'
-            }`;
+            const borderClass = type === 'error'
+                ? 'border-red-500/40 bg-red-950/90 text-red-100'
+                : type === 'success'
+                    ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100'
+                    : 'border-white/15 bg-slate-900/90 text-slate-100';
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border ${borderClass} shadow-2xl backdrop-blur-md text-xs font-medium flex items-center gap-2.5 transition-all duration-300`;
             toast.innerHTML = `
-                <i data-lucide="${isErr ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 ${isErr ? 'text-red-400' : 'text-emerald-400'} shrink-0"></i>
-                <span>${escapeHtml(message)}</span>
+                <i data-lucide="${type === 'error' ? 'alert-circle' : type === 'success' ? 'check-circle-2' : 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span>${message}</span>
             `;
             container.appendChild(toast);
-            if (window.lucide) lucide.createIcons();
+            lucide.createIcons();
 
             setTimeout(() => {
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateY(8px)';
                 setTimeout(() => toast.remove(), 300);
-            }, 3400);
+            }, 3500);
         }
 
         function initSnowfall() {
             const canvas = document.getElementById('snowCanvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            let flakes = [];
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
 
-            function resize() {
-                canvas.width = window.innerWidth;
-                canvas.height = window.innerHeight;
-            }
-            window.addEventListener('resize', resize);
-            resize();
+            window.addEventListener('resize', () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            });
 
-            for (let i = 0; i < 45; i++) {
-                flakes.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    r: Math.random() * 2.2 + 0.8,
-                    d: Math.random() * 0.6 + 0.2
-                });
-            }
+            const flakes = Array.from({ length: 55 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.4 + 0.8,
+                d: Math.random() * 0.7 + 0.3,
+                drift: (Math.random() - 0.5) * 0.4
+            }));
 
             function draw() {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.clearRect(0, 0, width, height);
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
                 ctx.beginPath();
                 for (const f of flakes) {
                     ctx.moveTo(f.x, f.y);
-                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
-                }
-                ctx.fill();
-                for (const f of flakes) {
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
                     f.y += f.d;
-                    f.x += Math.sin(f.y * 0.01) * 0.3;
-                    if (f.y > canvas.height) {
+                    f.x += f.drift;
+                    if (f.y > height) {
                         f.y = -5;
-                        f.x = Math.random() * canvas.width;
+                        f.x = Math.random() * width;
                     }
                 }
+                ctx.fill();
                 requestAnimationFrame(draw);
             }
             draw();
@@ -1519,10 +1558,10 @@
 
         // Boot Application
         window.addEventListener('DOMContentLoaded', async () => {
-            initializeRosterState();
+            initializeDefaultState();
             updateGlobalMetricsUI();
+            lucide.createIcons();
             initSnowfall();
-            if (window.lucide) lucide.createIcons();
             await initFirebaseIfConfigured();
         });
     </script>
