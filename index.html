@@ -159,7 +159,7 @@
                         <h1 id="navEventTitle" class="font-display font-bold text-base sm:text-lg tracking-tight text-white">NAVI Secret Santa 2026</h1>
                         <span id="connectionStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
                             <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                            Offline Demo Mode
+                            Google Workspace SSO
                         </span>
                     </div>
                     <p class="text-xs text-emerald-300/75">Google Workspace SSO • @navi.com</p>
@@ -168,12 +168,7 @@
 
             <!-- Right Header Controls -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <button onclick="openSsoSetupModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition">
-                    <i data-lucide="settings-2" class="w-3.5 h-3.5 text-emerald-400"></i>
-                    <span class="hidden sm:inline">Google SSO Setup</span>
-                </button>
-
-                <button id="adminToggleBtn" onclick="openAdminModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                <button id="adminToggleBtn" onclick="openAdminModal()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
                     <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
                     <span>Organizer Admin</span>
                 </button>
@@ -229,9 +224,11 @@
                 </div>
 
                 <!-- Error Banner -->
-                <div id="loginErrorBox" class="hidden mb-5 p-3.5 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-200 text-xs flex items-start gap-2.5">
-                    <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5"></i>
-                    <span id="loginErrorText">Authentication error.</span>
+                <div id="loginErrorBox" class="hidden mb-5 p-3.5 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-200 text-xs flex flex-col gap-2.5">
+                    <div class="flex items-start gap-2.5">
+                        <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5"></i>
+                        <span id="loginErrorText">Authentication error.</span>
+                    </div>
                 </div>
 
                 <!-- Primary Google Workspace SSO Button -->
@@ -250,28 +247,6 @@
                     <i data-lucide="lock" class="w-3 h-3 text-emerald-400"></i>
                     <span>Strictly restricted to verified <strong class="text-slate-300">@navi.com</strong> accounts</span>
                 </p>
-
-                <!-- Collapsible Offline Preview / Demo Sign-in Drawer -->
-                <div class="mt-7 pt-5 border-t border-white/10">
-                    <button onclick="toggleOfflineDemoDrawer()" class="w-full flex items-center justify-between text-xs font-medium text-emerald-300 hover:text-emerald-200 transition">
-                        <span class="flex items-center gap-2">
-                            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
-                            <span>Preview in Offline Demo Mode (Simulate @navi.com SSO)</span>
-                        </span>
-                        <i id="demoDrawerChevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
-                    </button>
-
-                    <div id="offlineDemoDrawer" class="hidden mt-4 space-y-3">
-                        <p class="text-[11px] text-slate-400 leading-relaxed">
-                            Select or search any NAVI colleague below to test their Secret Santa reveal screen immediately without configuring Firebase yet:
-                        </p>
-                        <div class="relative">
-                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                            <input id="demoUserSearch" type="text" oninput="renderDemoUserList()" placeholder="Search name or @navi.com email (e.g. Shweta, Arfa, Kalpit)..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400">
-                        </div>
-                        <div id="demoUserList" class="max-h-48 overflow-y-auto space-y-1.5 pr-1"></div>
-                    </div>
-                </div>
             </div>
         </section>
 
@@ -545,6 +520,20 @@
 
             <!-- Unlocked Admin Workspace -->
             <div id="adminWorkspace" class="hidden flex-1 overflow-y-auto pt-5 space-y-6 pr-1">
+                <!-- Internal Server Hosting & SSO Status Banner -->
+                <div class="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                            <i data-lucide="server" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span>Internal Server & Google Workspace SSO Configuration</span>
+                        </p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Ensure your internal hostname (e.g., <code class="text-emerald-300">santa.navi.com</code> or internal IP) is added to Firebase Console → Authentication → Authorized Domains.</p>
+                    </div>
+                    <button onclick="openSsoSetupModal()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/10 transition">
+                        Configure Firebase / Domain
+                    </button>
+                </div>
+
                 <!-- Quick Action Bar -->
                 <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white/5 border border-white/10">
                     <div>
@@ -605,167 +594,168 @@
         import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // =========================================================================
-        // 1. NAVI ROSTER DATA (LIST 1 & LIST 2) + LOCKED PAIRINGS
+        // 1. ROSTER DATA & INTRA-LIST PAIRING ENGINE (WITH CUSTOM LOCKS)
         // =========================================================================
-        const LIST_1_RAW = [
-            ["aishwarya.s@navi.com", "Aishwarya S"],
-            ["ajay.v@navi.com", "Ajay Kumar K V"],
-            ["akshat.priyadarshi@navi.com", "Akshat Priyadarshi"],
-            ["amogh.jm@navi.com", "Amogh JM"],
-            ["anisha.isharwalia@navi.com", "Anisha Isharwalia"],
-            ["ankith.jk@navi.com", "Ankith J K"],
-            ["anthony.rahul@navi.com", "Anthony Rahul L"],
-            ["ashitha.devadiga@navi.com", "Ashitha Jagannath Devadiga"],
-            ["bhagwat.sattadhish@navi.com", "Bhagwat Sattadhish"],
-            ["bharath.g@navi.com", "Bharath G"],
-            ["bhargavi.h@navi.com", "Bhargavi H"],
-            ["chandana.s@navi.com", "Chandana S"],
-            ["chitra.g@navi.com", "Chitra G"],
-            ["enjam.divya@navi.com", "Enjam Divya"],
-            ["gopika.g@navi.com", "Gopika G"],
-            ["iliyaz.pasha@navi.com", "Ilyaz Pasha"],
-            ["jameela.parveen@navi.com", "Jameela Parveen"],
-            ["janani.v@navi.com", "Janani V"],
-            ["jancy.t@navi.com", "Jancy T"],
-            ["jay.jog@navi.com", "Jay Raju Jog"],
-            ["jayashree.km@navi.com", "Jayashree K M"],
-            ["jeevitha.s@navi.com", "Jeevitha S"],
-            ["kabilan.sarvanan@navi.com", "Kabilan Sarvanan"],
-            ["kalpit.sharma@navi.com", "Kalpit Sharma"],
-            ["keerthana.r@navi.com", "Keerthana R"],
-            ["koushik.v@navi.com", "Koushik V K"],
-            ["kunal.chauhan@navi.com", "Kunal Chauhan"],
-            ["madhusudan.kumar@navi.com", "Madhusudan Kumar"],
-            ["maria.akash@navi.com", "Maria Akash P"],
-            ["mohammed.zaid@navi.com", "Mohammed Zaid Gohar"],
-            ["michael.dsouza@navi.com", "Michael D'souza"],
-            ["mohita.yadav@navi.com", "Mohita Yadav"],
-            ["mruthyunjaya.m@navi.com", "Mruthyunjaya M"],
-            ["naziya.sk@navi.com", "Naziya S K"],
-            ["niranjan.m@navi.com", "Niranjan M"],
-            ["nunna.varma@navi.com", "Nunna Jayanth Sai Varma"],
-            ["pallavi.kumari@navi.com", "Pallavi Kumari"],
-            ["pankaj.p@navi.com", "Pankaj P"],
-            ["pooja.k@navi.com", "Pooja K"],
-            ["prakash.lakshmipathy@navi.com", "Prakash Lakshmipathy"],
-            ["pramodtanaji.newase@navi.com", "Pramod Newase"],
-            ["praveen.s@navi.com", "Praveen S"],
-            ["pujari.govindamma@navi.com", "Pujari Govindamma"],
-            ["mishra.rohit@navi.com", "Rohit Mishra"],
-            ["sapna.sahu@navi.com", "Sapna Sahu"],
-            ["shahid.anwar@navi.com", "Shahid Anwar"],
-            ["shalini.kharvi@navi.com", "Shalini Kharvi"],
-            ["shambhavi.gurav@navi.com", "Shambhavi Gurav"],
-            ["shek.ismail@navi.com", "Shek Ismail"],
-            ["shraddha.jewargi@navi.com", "Shraddha Jewargi"],
-            ["shreya.pandey@navi.com", "Shreya Pandey"],
-            ["soumya.e@navi.com", "Soumya E"],
-            ["soundharya.r@navi.com", "Soundharya R"],
-            ["spoorthi.m@navi.com", "Spoorthi M"],
-            ["surendaren.m@navi.com", "Surendaren M"],
-            ["suryansh.prajapati@navi.com", "Suryansh Prajapati"],
-            ["swapna.s@navi.com", "Swapna S P"],
-            ["syeda.n@navi.com", "Syeda Nameera"],
-            ["thimmaiah.tejas@navi.com", "Tejas Thimmaiah"],
-            ["thesalkumar.p@navi.com", "Thesalkumar P"],
-            ["vaishnavi.kannan@navi.com", "Vaishnavi Kannan"],
-            ["varsha.shindhe@navi.com", "Varsha Basavaraj Shindhe"],
-            ["veeresh.biradar@navi.com", "Veeresh Biradar"],
-            ["vineeth.kumar@navi.com", "Vineeth Kumar K"],
-            ["shweta.shrivastava@navi.com", "Shweta Shrivastava"]
+        const RAW_LIST_1 = [
+            { email: 'aishwarya.s@navi.com', name: 'Aishwarya S' },
+            { email: 'ajay.v@navi.com', name: 'Ajay Kumar K V' },
+            { email: 'akshat.priyadarshi@navi.com', name: 'Akshat Priyadarshi' },
+            { email: 'amogh.jm@navi.com', name: 'Amogh JM' },
+            { email: 'anisha.isharwalia@navi.com', name: 'Anisha Isharwalia' },
+            { email: 'ankith.jk@navi.com', name: 'Ankith J K' },
+            { email: 'anthony.rahul@navi.com', name: 'Anthony Rahul L' },
+            { email: 'ashitha.devadiga@navi.com', name: 'Ashitha Jagannath Devadiga' },
+            { email: 'bhagwat.sattadhish@navi.com', name: 'Bhagwat Sattadhish' },
+            { email: 'bharath.g@navi.com', name: 'Bharath G' },
+            { email: 'bhargavi.h@navi.com', name: 'Bhargavi H' },
+            { email: 'chandana.s@navi.com', name: 'Chandana S' },
+            { email: 'chitra.g@navi.com', name: 'Chitra G' },
+            { email: 'enjam.divya@navi.com', name: 'Enjam Divya' },
+            { email: 'gopika.g@navi.com', name: 'Gopika G' },
+            { email: 'iliyaz.pasha@navi.com', name: 'Ilyaz Pasha' },
+            { email: 'jameela.parveen@navi.com', name: 'Jameela Parveen' },
+            { email: 'janani.v@navi.com', name: 'Janani V' },
+            { email: 'jancy.t@navi.com', name: 'Jancy T' },
+            { email: 'jay.jog@navi.com', name: 'Jay Raju Jog' },
+            { email: 'jayashree.km@navi.com', name: 'Jayashree K M' },
+            { email: 'jeevitha.s@navi.com', name: 'Jeevitha S' },
+            { email: 'kabilan.sarvanan@navi.com', name: 'Kabilan Sarvanan' },
+            { email: 'kalpit.sharma@navi.com', name: 'Kalpit Sharma' },
+            { email: 'keerthana.r@navi.com', name: 'Keerthana R' },
+            { email: 'koushik.v@navi.com', name: 'Koushik V K' },
+            { email: 'kunal.chauhan@navi.com', name: 'Kunal Chauhan' },
+            { email: 'madhusudan.kumar@navi.com', name: 'Madhusudan Kumar' },
+            { email: 'maria.akash@navi.com', name: 'Maria Akash P' },
+            { email: 'mohammed.zaid@navi.com', name: 'Mohammed Zaid Gohar' },
+            { email: 'michael.dsouza@navi.com', name: "Michael D'souza" },
+            { email: 'mohita.yadav@navi.com', name: 'Mohita Yadav' },
+            { email: 'mruthyunjaya.m@navi.com', name: 'Mruthyunjaya M' },
+            { email: 'naziya.sk@navi.com', name: 'Naziya S K' },
+            { email: 'niranjan.m@navi.com', name: 'Niranjan M' },
+            { email: 'nunna.varma@navi.com', name: 'Nunna Jayanth Sai Varma' },
+            { email: 'pallavi.kumari@navi.com', name: 'Pallavi Kumari' },
+            { email: 'pankaj.p@navi.com', name: 'Pankaj P' },
+            { email: 'pooja.k@navi.com', name: 'Pooja K' },
+            { email: 'prakash.lakshmipathy@navi.com', name: 'Prakash Lakshmipathy' },
+            { email: 'pramodtanaji.newase@navi.com', name: 'Pramod Newase' },
+            { email: 'praveen.s@navi.com', name: 'Praveen S' },
+            { email: 'pujari.govindamma@navi.com', name: 'Pujari Govindamma' },
+            { email: 'mishra.rohit@navi.com', name: 'Rohit Mishra' },
+            { email: 'sapna.sahu@navi.com', name: 'Sapna Sahu' },
+            { email: 'shahid.anwar@navi.com', name: 'Shahid Anwar' },
+            { email: 'shalini.kharvi@navi.com', name: 'Shalini Kharvi' },
+            { email: 'shambhavi.gurav@navi.com', name: 'Shambhavi Gurav' },
+            { email: 'shek.ismail@navi.com', name: 'Shek Ismail' },
+            { email: 'shraddha.jewargi@navi.com', name: 'Shraddha Jewargi' },
+            { email: 'shreya.pandey@navi.com', name: 'Shreya Pandey' },
+            { email: 'soumya.e@navi.com', name: 'Soumya E' },
+            { email: 'soundharya.r@navi.com', name: 'Soundharya R' },
+            { email: 'spoorthi.m@navi.com', name: 'Spoorthi M' },
+            { email: 'surendaren.m@navi.com', name: 'Surendaren M' },
+            { email: 'suryansh.prajapati@navi.com', name: 'Suryansh Prajapati' },
+            { email: 'swapna.s@navi.com', name: 'Swapna S P' },
+            { email: 'syeda.n@navi.com', name: 'Syeda Nameera' },
+            { email: 'thimmaiah.tejas@navi.com', name: 'Tejas Thimmaiah' },
+            { email: 'thesalkumar.p@navi.com', name: 'Thesalkumar P' },
+            { email: 'vaishnavi.kannan@navi.com', name: 'Vaishnavi Kannan' },
+            { email: 'varsha.shindhe@navi.com', name: 'Varsha Basavaraj Shindhe' },
+            { email: 'veeresh.biradar@navi.com', name: 'Veeresh Biradar' },
+            { email: 'vineeth.kumar@navi.com', name: 'Vineeth Kumar K' },
+            { email: 'shweta.shrivastava@navi.com', name: 'Shweta Shrivastava' }
         ];
 
-        const LIST_2_RAW = [
-            ["adithya.anand@navi.com", "Adithya Anand"],
-            ["suriyavelu.ms@navi.com", "Suriyavelu MS"],
-            ["prem.kumar@navi.com", "Prem Kumar V"],
-            ["afzal.sayed@navi.com", "Afzal Sayed"],
-            ["nitumoni.pathak@navi.com", "Nitumoni Phatak"],
-            ["chalpati.rao@navi.com", "Chalpati Rao"],
-            ["puneeth.singh@navi.com", "Puneeth Singh S"],
-            ["durga.sharma@navi.com", "Durga prasad sharma"],
-            ["shivam.singh@navi.com", "Shivam Singh"],
-            ["hina.aggarwal@navi.com", "Hina Agarwal"],
-            ["nityananda.pal@navi.com", "Nityananda Pal"],
-            ["shirin.hyatti@navi.com", "Shirin Hyatti"],
-            ["sai.kotte@navi.com", "Sai Virat Kotte"],
-            ["mondal.anisha@navi.com", "Anisha Mondal B"],
-            ["diptishree.patro@navi.com", "Diptishree Patro"],
-            ["bishal.edavana@navi.com", "Bishal Koroth Edavana"],
-            ["bhagyashree.ubale@navi.com", "Bhagyashree Ubale"],
-            ["arfa.tatagar@navi.com", "Arfa Tatagar"],
-            ["akarsh.singh@navi.com", "Akarsh Singh"],
-            ["prashant.raj@navi.com", "Prashant Raj"],
-            ["ayesha.bi@navi.com", "Bi Bi Ayesha"],
-            ["guruprasath.v@navi.com", "Guruprasath V"],
-            ["akash.parshuramkar@navi.com", "Akash Parshuramkar"],
-            ["s.mohammed@navi.com", "Mohammed Emad S"],
-            ["shivaprasad.acharya@navi.com", "Shivaprasad Bhujanga Acharya"],
-            ["gokul.m@navi.com", "Gokul M"],
-            ["sidharth.krishnamoorthy@navi.com", "Sidharth Krishnamoorthy"],
-            ["abhishek.bhandari@navi.com", "Abhishek Bhandari"],
-            ["onkar.moharir@navi.com", "Onkar Pradeep Moharir"],
-            ["anjan.h@navi.com", "Anjan Kumar H"],
-            ["asish.valath@navi.com", "Asish Valath"],
-            ["raksha.k@navi.com", "Raksha K"],
-            ["rayan.khan@navi.com", "Rayan Khan"],
-            ["mohammed.salman@navi.com", "Mohammed Salman"],
-            ["punith.shetty@navi.com", "Punith Kumar K Shetty"],
-            ["amit.kulkarni@navi.com", "Amit Bhaskar Kulkarni"],
-            ["shanmugapriya.s@navi.com", "S Shanmugapriya"],
-            ["samar.fatmi@navi.com", "Samar Fatmi"],
-            ["shilpa.ramaraddi@navi.com", "Shilpa Ramaraddi"],
-            ["sithara.m@navi.com", "Sithara M"],
-            ["vinu.vaishnav@navi.com", "Vinu Vaishnav"],
-            ["archana.mishra@navi.com", "Archana Mishra"],
-            ["ashwini.k@navi.com", "Ashwini ."],
-            ["joshi.prita@navi.com", "Joshi Prita Devansh"],
-            ["m.nayana@navi.com", "Nayana M"],
-            ["sai.krishna@navi.com", "U Sai Krishna"],
-            ["ashika.gokul@navi.com", "Ashika Gokul"],
-            ["pragnya.a@navi.com", "A Pragnya"],
-            ["imran.pasha@navi.com", "Imran Pasha"],
-            ["uttam.sagar@navi.com", "Uttam Sagar"],
-            ["addula.indu@navi.com", "Addula Indu"],
-            ["anusha.thoti@navi.com", "Anusha Nuka Thoti"],
-            ["qubra.begum@navi.com", "Qubra Begum"],
-            ["riya.chauhan@navi.com", "Riya Singh Chauhan"],
-            ["ruqiya.fatima@navi.com", "Ruqiya Fathima"],
-            ["shashank.parshwanath@navi.com", "Shashank Parshwanath DA"],
-            ["mohammad.safeer@navi.com", "Mohammad Safeer L M"],
-            ["sahana.paragonde@navi.com", "Sahana Paragonde"],
-            ["sharath.kumar@navi.com", "Sharath Kumar R"],
-            ["sonal.prakash@navi.com", "Sonal Prakash"]
+        const RAW_LIST_2 = [
+            { name: 'Adithya Anand', email: 'adithya.anand@navi.com' },
+            { name: 'Suriyavelu MS', email: 'suriyavelu.ms@navi.com' },
+            { name: 'Prem Kumar V', email: 'prem.kumar@navi.com' },
+            { name: 'Afzal Sayed', email: 'afzal.sayed@navi.com' },
+            { name: 'Nitumoni Phatak', email: 'nitumoni.pathak@navi.com' },
+            { name: 'Chalpati Rao', email: 'chalpati.rao@navi.com' },
+            { name: 'Puneeth Singh S', email: 'puneeth.singh@navi.com' },
+            { name: 'Durga prasad sharma', email: 'durga.sharma@navi.com' },
+            { name: 'Shivam Singh', email: 'shivam.singh@navi.com' },
+            { name: 'Hina Agarwal', email: 'hina.aggarwal@navi.com' },
+            { name: 'Nityananda Pal', email: 'nityananda.pal@navi.com' },
+            { name: 'Shirin Hyatti', email: 'shirin.hyatti@navi.com' },
+            { name: 'Sai Virat Kotte', email: 'sai.kotte@navi.com' },
+            { name: 'Anisha Mondal B', email: 'mondal.anisha@navi.com' },
+            { name: 'Diptishree Patro', email: 'diptishree.patro@navi.com' },
+            { name: 'Bishal Koroth Edavana', email: 'bishal.edavana@navi.com' },
+            { name: 'Bhagyashree Ubale', email: 'bhagyashree.ubale@navi.com' },
+            { name: 'Arfa Tatagar', email: 'arfa.tatagar@navi.com' },
+            { name: 'Akarsh Singh', email: 'akarsh.singh@navi.com' },
+            { name: 'Prashant Raj', email: 'prashant.raj@navi.com' },
+            { name: 'Bi Bi Ayesha', email: 'ayesha.bi@navi.com' },
+            { name: 'Guruprasath V', email: 'guruprasath.v@navi.com' },
+            { name: 'Akash Parshuramkar', email: 'akash.parshuramkar@navi.com' },
+            { name: 'Mohammed Emad S', email: 's.mohammed@navi.com' },
+            { name: 'Shivaprasad Bhujanga Acharya', email: 'shivaprasad.acharya@navi.com' },
+            { name: 'Gokul M', email: 'gokul.m@navi.com' },
+            { name: 'Sidharth Krishnamoorthy', email: 'sidharth.krishnamoorthy@navi.com' },
+            { name: 'Abhishek Bhandari', email: 'abhishek.bhandari@navi.com' },
+            { name: 'Onkar Pradeep Moharir', email: 'onkar.moharir@navi.com' },
+            { name: 'Anjan Kumar H', email: 'anjan.h@navi.com' },
+            { name: 'Asish Valath', email: 'asish.valath@navi.com' },
+            { name: 'Raksha K', email: 'raksha.k@navi.com' },
+            { name: 'Rayan Khan', email: 'rayan.khan@navi.com' },
+            { name: 'Mohammed Salman', email: 'mohammed.salman@navi.com' },
+            { name: 'Punith Kumar K Shetty', email: 'punith.shetty@navi.com' },
+            { name: 'Amit Bhaskar Kulkarni', email: 'amit.kulkarni@navi.com' },
+            { name: 'S Shanmugapriya', email: 'shanmugapriya.s@navi.com' },
+            { name: 'Samar Fatmi', email: 'samar.fatmi@navi.com' },
+            { name: 'Shilpa Ramaraddi', email: 'shilpa.ramaraddi@navi.com' },
+            { name: 'Sithara M', email: 'sithara.m@navi.com' },
+            { name: 'Vinu Vaishnav', email: 'vinu.vaishnav@navi.com' },
+            { name: 'Archana Mishra', email: 'archana.mishra@navi.com' },
+            { name: 'Ashwini .', email: 'ashwini.k@navi.com' },
+            { name: 'Joshi Prita Devansh', email: 'joshi.prita@navi.com' },
+            { name: 'Nayana M', email: 'm.nayana@navi.com' },
+            { name: 'U Sai Krishna', email: 'sai.krishna@navi.com' },
+            { name: 'Ashika Gokul', email: 'ashika.gokul@navi.com' },
+            { name: 'A Pragnya', email: 'pragnya.a@navi.com' },
+            { name: 'Imran Pasha', email: 'imran.pasha@navi.com' },
+            { name: 'Uttam Sagar', email: 'uttam.sagar@navi.com' },
+            { name: 'Addula Indu', email: 'addula.indu@navi.com' },
+            { name: 'Anusha Nuka Thoti', email: 'anusha.thoti@navi.com' },
+            { name: 'Qubra Begum', email: 'qubra.begum@navi.com' },
+            { name: 'Riya Singh Chauhan', email: 'riya.chauhan@navi.com' },
+            { name: 'Ruqiya Fathima', email: 'ruqiya.fatima@navi.com' },
+            { name: 'Shashank Parshwanath DA', email: 'shashank.parshwanath@navi.com' },
+            { name: 'Mohammad Safeer L M', email: 'mohammad.safeer@navi.com' },
+            { name: 'Sahana Paragonde', email: 'sahana.paragonde@navi.com' },
+            { name: 'Sharath Kumar R', email: 'sharath.kumar@navi.com' },
+            { name: 'Sonal Prakash', email: 'sonal.prakash@navi.com' }
         ];
 
-        // Forced Pairings requested by organizer
-        const FORCED_PAIRINGS = {
-            "shweta.shrivastava@navi.com": "kalpit.sharma@navi.com",
-            "arfa.tatagar@navi.com": "mohammed.salman@navi.com",
-            "mohammed.salman@navi.com": "arfa.tatagar@navi.com"
+        const LOCKED_PAIRINGS = {
+            'shweta.shrivastava@navi.com': 'kalpit.sharma@navi.com',
+            'arfa.tatagar@navi.com': 'mohammed.salman@navi.com',
+            'mohammed.salman@navi.com': 'arfa.tatagar@navi.com'
         };
 
         function buildInitialEmployees() {
             const seen = new Set();
             const roster = [];
-            LIST_1_RAW.forEach(([email, name]) => {
-                const cleanEmail = email.trim().toLowerCase();
-                if (!seen.has(cleanEmail)) {
-                    seen.add(cleanEmail);
-                    roster.push({ email: cleanEmail, name: name.trim(), group: 'List 1', slackId: '' });
+
+            for (const item of RAW_LIST_1) {
+                const email = item.email.trim().toLowerCase();
+                if (!seen.has(email)) {
+                    seen.add(email);
+                    roster.push({ name: item.name.trim(), email, group: 'List 1', slackId: '' });
                 }
-            });
-            LIST_2_RAW.forEach(([email, name]) => {
-                const cleanEmail = email.trim().toLowerCase();
-                if (!seen.has(cleanEmail)) {
-                    seen.add(cleanEmail);
-                    roster.push({ email: cleanEmail, name: name.trim(), group: 'List 2', slackId: '' });
+            }
+
+            for (const item of RAW_LIST_2) {
+                const email = item.email.trim().toLowerCase();
+                if (!seen.has(email)) {
+                    seen.add(email);
+                    roster.push({ name: item.name.trim(), email, group: 'List 2', slackId: '' });
                 }
-            });
+            }
+
             return roster;
         }
 
-        // Deterministic PRNG so all devices generate the exact same pairings even before Firestore is live
         function createSeededRng(seedStr) {
             let h = 2166136261 >>> 0;
             for (let i = 0; i < seedStr.length; i++) {
@@ -780,79 +770,82 @@
             };
         }
 
-        // Constrained derangement within a single group
-        function generateGroupPairings(groupMembers, forcedMap, rng = Math.random) {
+        function generateGroupPairings(groupMembers, deterministic = false) {
             const emails = groupMembers.map(m => m.email);
             const emailSet = new Set(emails);
-            const lockedGivers = new Set();
+            const activeLocks = {};
             const lockedReceivers = new Set();
-            const result = {};
 
-            for (const [giver, receiver] of Object.entries(forcedMap)) {
+            for (const [giver, receiver] of Object.entries(LOCKED_PAIRINGS)) {
                 if (emailSet.has(giver) && emailSet.has(receiver) && giver !== receiver) {
-                    result[giver] = receiver;
-                    lockedGivers.add(giver);
+                    activeLocks[giver] = receiver;
                     lockedReceivers.add(receiver);
                 }
             }
 
-            const freeGivers = emails.filter(e => !lockedGivers.has(e));
-            const freeReceivers = emails.filter(e => !lockedReceivers.has(e));
+            const givers = emails.filter(e => !activeLocks[e]);
+            const receivers = emails.filter(e => !lockedReceivers.has(e));
 
-            if (freeGivers.length !== freeReceivers.length) {
-                throw new Error("Invalid forced pairing constraints within group.");
+            if (givers.length !== receivers.length) {
+                throw new Error('Invalid locked pairing configuration within group.');
             }
-            if (freeGivers.length === 0) return result;
-            if (freeGivers.length === 1 && freeGivers[0] === freeReceivers[0]) {
-                throw new Error("Cannot form valid derangement with single remaining member.");
+            if (givers.length === 0) {
+                return activeLocks;
+            }
+            if (givers.length === 1 && givers[0] === receivers[0]) {
+                throw new Error('Cannot assign a single remaining member without self-matching.');
             }
 
-            for (let attempt = 0; attempt < 2000; attempt++) {
-                const pool = [...freeReceivers];
+            const rng = deterministic
+                ? createSeededRng('NAVI-SANTA-2026-V5-' + (groupMembers[0]?.group || 'G'))
+                : Math.random;
+
+            for (let attempt = 0; attempt < 500; attempt++) {
+                const pool = [...receivers];
                 for (let i = pool.length - 1; i > 0; i--) {
                     const j = Math.floor(rng() * (i + 1));
                     [pool[i], pool[j]] = [pool[j], pool[i]];
                 }
+
                 let valid = true;
-                for (let i = 0; i < freeGivers.length; i++) {
-                    if (freeGivers[i] === pool[i]) {
+                for (let i = 0; i < givers.length; i++) {
+                    if (givers[i] === pool[i]) {
                         valid = false;
                         break;
                     }
                 }
+
                 if (valid) {
-                    freeGivers.forEach((g, idx) => {
-                        result[g] = pool[idx];
-                    });
+                    const result = { ...activeLocks };
+                    for (let i = 0; i < givers.length; i++) {
+                        result[givers[i]] = pool[i];
+                    }
                     return result;
                 }
             }
-            throw new Error("Could not find valid intra-group derangement.");
+
+            throw new Error('Could not find valid intra-group derangement.');
         }
 
-        function generateFullRosterPairings(employees, useSeeded = false) {
+        function generateFullRosterPairings(employees, deterministic = false) {
             const groups = {};
-            employees.forEach(emp => {
+            for (const emp of employees) {
                 const grp = emp.group || 'List 1';
                 if (!groups[grp]) groups[grp] = [];
                 groups[grp].push(emp);
-            });
+            }
 
             let combined = {};
-            Object.entries(groups).forEach(([grpName, members]) => {
-                const rng = useSeeded ? createSeededRng(`NAVI-SECRET-SANTA-2026-${grpName}`) : Math.random;
-                const groupMap = generateGroupPairings(members, FORCED_PAIRINGS, rng);
+            for (const members of Object.values(groups)) {
+                const groupMap = generateGroupPairings(members, deterministic);
                 combined = { ...combined, ...groupMap };
-            });
+            }
             return combined;
         }
 
         // =========================================================================
-        // 2. STATE MANAGEMENT & PERSISTENCE
+        // 2. STATE MANAGEMENT & FIRESTORE SYNC (INTERNAL SERVER READY)
         // =========================================================================
-        const STORAGE_KEY_STATE = 'navi_secret_santa_2026_state_v6';
-        const STORAGE_KEY_SSO = 'navi_secret_santa_2026_sso_v3';
-
         const DEFAULT_FIREBASE_CONFIG = {
             apiKey: "AIzaSyBOS_nv5Vy60ga7P9xj8XcETV44W2yeXo8",
             authDomain: "navi-secret-santa-2026.firebaseapp.com",
@@ -886,54 +879,29 @@
         let firestoreUnsubscribe = null;
         let isFirebaseLive = false;
 
-        let currentUser = null;      // { email, name, photoURL, isDemo }
+        let currentUser = null;      // { email, name, photoURL }
         let currentEmployee = null;  // Matched record from appState.employees
         let isPrivacyMasked = false;
         let isAdminUnlocked = false;
         let showSpoilers = false;
 
-        function loadLocalConfigs() {
-            try {
-                const savedSso = localStorage.getItem(STORAGE_KEY_SSO);
-                if (savedSso) {
-                    ssoConfig = { ...ssoConfig, ...JSON.parse(savedSso) };
-                }
-            } catch (e) {
-                console.warn('Could not read saved SSO config', e);
-            }
-
-            try {
-                const savedState = localStorage.getItem(STORAGE_KEY_STATE);
-                if (savedState) {
-                    const parsed = JSON.parse(savedState);
-                    if (parsed && Array.isArray(parsed.employees) && parsed.employees.length > 0) {
-                        appState = { ...appState, ...parsed };
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.warn('Could not read saved state', e);
-            }
-
-            // First-time initialization with NAVI Lists 1 & 2 and deterministic locked pairings
+        function initializeRosterState() {
             const initialRoster = buildInitialEmployees();
             appState.employees = initialRoster;
             appState.pairings = generateFullRosterPairings(initialRoster, true);
             appState.revealed = {};
-            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
         }
 
         async function persistAppState(toastMsg = null) {
-            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
             updateGlobalMetricsUI();
 
-            if (isFirebaseLive && firebaseDb) {
+            if (isFirebaseLive && firebaseDb && firebaseAuth && firebaseAuth.currentUser) {
                 try {
                     const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
                     await setDoc(roomRef, appState, { merge: true });
                 } catch (err) {
                     console.error('Firestore sync error:', err);
-                    showToast('Saved locally (Firestore sync requires auth/permissions).', 'error');
+                    showToast('Could not sync to Firestore (check Firestore security rules).', 'error');
                     return;
                 }
             }
@@ -947,7 +915,7 @@
         let isRoomInitializedInFirestore = false;
 
         function subscribeToFirestoreRoom() {
-            if (!firebaseDb) return;
+            if (!firebaseDb || !firebaseAuth || !firebaseAuth.currentUser) return;
             const roomRef = doc(firebaseDb, 'secret_santa_events', ssoConfig.roomId || 'navi-secret-santa-2026');
 
             if (firestoreUnsubscribe) firestoreUnsubscribe();
@@ -959,13 +927,11 @@
                         const remoteData = docSnap.data();
                         if (remoteData.employees && remoteData.employees.length > 0) {
                             appState = { ...appState, ...remoteData };
-                            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
                             updateGlobalMetricsUI();
                             if (currentUser) resolveCurrentUserSession(currentUser);
                             if (isAdminUnlocked) renderAdminRoster();
                         }
-                    } else if (!isRoomInitializedInFirestore && firebaseAuth && firebaseAuth.currentUser) {
-                        // Seed initial room pairings once an authenticated @navi.com user connects
+                    } else if (!isRoomInitializedInFirestore) {
                         try {
                             await setDoc(roomRef, appState);
                             isRoomInitializedInFirestore = true;
@@ -975,7 +941,6 @@
                     }
                 },
                 (err) => {
-                    // Gracefully handle offline / uninitialized Firestore without breaking Google SSO login
                     console.warn('Firestore listener notice:', err.message);
                 }
             );
@@ -997,9 +962,6 @@
                 isFirebaseLive = true;
                 updateConnectionBadge(true);
 
-                // Subscribe to Firestore room document (handles offline/cache gracefully)
-                subscribeToFirestoreRoom();
-
                 onAuthStateChanged(firebaseAuth, (user) => {
                     if (user) {
                         const email = (user.email || '').toLowerCase();
@@ -1009,15 +971,13 @@
                             showLoginError(`Access denied: Please sign in using your @${requiredDomain} Google Workspace account.`);
                             return;
                         }
-                        // Re-check Firestore sync once authenticated
                         subscribeToFirestoreRoom();
                         resolveCurrentUserSession({
                             email,
                             name: user.displayName || email.split('@')[0],
-                            photoURL: user.photoURL || '',
-                            isDemo: false
+                            photoURL: user.photoURL || ''
                         });
-                    } else if (currentUser && !currentUser.isDemo) {
+                    } else {
                         currentUser = null;
                         currentEmployee = null;
                         showLoginScreen();
@@ -1035,25 +995,41 @@
             if (!badge) return;
             if (live) {
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Live Google SSO';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Verified SSO Active';
             } else {
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Offline Demo Mode';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Connecting SSO...';
+            }
+        }
+
+        function isCurrentUserAdmin() {
+            if (!currentUser || !currentUser.email) return false;
+            const email = currentUser.email.toLowerCase();
+            return email === 'kalpit.sharma@navi.com' || (ssoConfig.adminEmails || []).includes(email);
+        }
+
+        function updateAdminVisibility() {
+            const adminBtn = document.getElementById('adminToggleBtn');
+            if (!adminBtn) return;
+            if (isCurrentUserAdmin()) {
+                adminBtn.classList.remove('hidden');
+                adminBtn.classList.add('inline-flex');
+            } else {
+                adminBtn.classList.add('hidden');
+                adminBtn.classList.remove('inline-flex');
+                isAdminUnlocked = false;
+                closeAdminModal();
+                closeSsoSetupModal();
             }
         }
 
         // =========================================================================
-        // 4. AUTHENTICATION HANDLERS (GOOGLE WORKSPACE + OFFLINE DEMO)
+        // 4. AUTHENTICATION HANDLERS (GOOGLE WORKSPACE SSO)
         // =========================================================================
         window.signInWithGoogleWorkspace = async function() {
             hideLoginError();
             if (!isFirebaseLive || !firebaseAuth) {
-                // Open demo drawer automatically if Firebase is not configured yet
-                const drawer = document.getElementById('offlineDemoDrawer');
-                if (drawer && drawer.classList.contains('hidden')) {
-                    toggleOfflineDemoDrawer();
-                }
-                showLoginError('Live Firebase Google SSO is not configured yet. Click "Google SSO Setup" in the header to connect your Firebase project, or select a colleague below in Offline Demo Mode.');
+                showLoginError('Google Workspace SSO is currently unavailable. Please refresh and try again.');
                 return;
             }
 
@@ -1067,25 +1043,17 @@
                 await signInWithPopup(firebaseAuth, provider);
             } catch (err) {
                 console.error('Google Sign-In Error:', err);
-                showLoginError(err.message || 'Google Workspace sign-in was cancelled or failed.');
+                if (err.code === 'auth/unauthorized-domain') {
+                    const currentHost = window.location.hostname || 'this host';
+                    showLoginError(`Domain "${currentHost}" is not authorized yet. Please contact the event organizer.`);
+                } else {
+                    showLoginError(err.message || 'Google Workspace sign-in was cancelled or failed.');
+                }
             }
         };
 
-        window.signInAsDemoUser = function(email) {
-            hideLoginError();
-            const emp = appState.employees.find(e => e.email.toLowerCase() === email.toLowerCase());
-            if (!emp) return;
-            resolveCurrentUserSession({
-                email: emp.email,
-                name: emp.name,
-                photoURL: '',
-                isDemo: true
-            });
-            showToast(`Signed in as ${emp.name} (Offline Preview)`, 'success');
-        };
-
         window.handleSignOut = async function() {
-            if (isFirebaseLive && firebaseAuth && currentUser && !currentUser.isDemo) {
+            if (isFirebaseLive && firebaseAuth) {
                 try {
                     await signOut(firebaseAuth);
                 } catch (e) {
@@ -1095,12 +1063,14 @@
             currentUser = null;
             currentEmployee = null;
             isPrivacyMasked = false;
+            updateAdminVisibility();
             showLoginScreen();
         };
 
         function resolveCurrentUserSession(userObj) {
             currentUser = userObj;
             updateUserHeaderChip(userObj);
+            updateAdminVisibility();
 
             const match = appState.employees.find(e => e.email.toLowerCase() === userObj.email.toLowerCase());
             if (!match) {
@@ -1117,34 +1087,39 @@
         }
 
         // =========================================================================
-        // 5. VIEW RENDERING & GIFT REVEAL INTERACTIONS
+        // 5. DASHBOARD RENDERING, GIFT REVEAL & SLACK LOOKUP
         // =========================================================================
         function showLoginScreen() {
             document.getElementById('loginView').classList.remove('hidden');
-            document.getElementById('dashboardView').classList.add('hidden');
             document.getElementById('unregisteredView').classList.add('hidden');
-            document.getElementById('userHeaderChip').classList.add('hidden');
-            document.getElementById('userHeaderChip').classList.remove('flex');
+            document.getElementById('dashboardView').classList.add('hidden');
+            updateAdminVisibility();
+            const chip = document.getElementById('userHeaderChip');
+            if (chip) {
+                chip.classList.add('hidden');
+                chip.classList.remove('flex');
+            }
         }
 
-        function updateUserHeaderChip(user) {
+        function updateUserHeaderChip(userObj) {
             const chip = document.getElementById('userHeaderChip');
+            if (!chip) return;
             chip.classList.remove('hidden');
             chip.classList.add('flex');
 
-            document.getElementById('headerUserName').textContent = user.name;
-            document.getElementById('headerUserEmail').textContent = user.email;
+            document.getElementById('headerUserName').textContent = userObj.name || 'NAVI Colleague';
+            document.getElementById('headerUserEmail').textContent = userObj.email || '';
 
             const avatarImg = document.getElementById('headerUserAvatar');
-            const initialsEl = document.getElementById('headerUserInitials');
-            if (user.photoURL) {
-                avatarImg.src = user.photoURL;
+            const initialsBox = document.getElementById('headerUserInitials');
+            if (userObj.photoURL) {
+                avatarImg.src = userObj.photoURL;
                 avatarImg.classList.remove('hidden');
-                initialsEl.classList.add('hidden');
+                initialsBox.classList.add('hidden');
             } else {
                 avatarImg.classList.add('hidden');
-                initialsEl.classList.remove('hidden');
-                initialsEl.textContent = getInitials(user.name);
+                initialsBox.classList.remove('hidden');
+                initialsBox.textContent = getInitials(userObj.name);
             }
         }
 
@@ -1155,163 +1130,102 @@
             document.getElementById('unregisteredView').classList.add('hidden');
             document.getElementById('dashboardView').classList.remove('hidden');
 
-            const firstName = currentEmployee.name.split(' ')[0];
+            const firstName = (currentEmployee.name || 'Santa').split(' ')[0];
             document.getElementById('dashFirstName').textContent = firstName;
 
-            const recipientEmail = appState.pairings[currentEmployee.email];
-            const recipient = appState.employees.find(e => e.email === recipientEmail);
+            const gifteeEmail = appState.pairings[currentEmployee.email];
+            const giftee = appState.employees.find(e => e.email === gifteeEmail);
 
-            const flipCard = document.getElementById('giftFlipCard');
-            const privacyBtn = document.getElementById('privacyToggleBtn');
-
-            if (recipient) {
-                document.getElementById('recipientName').textContent = recipient.name;
-                document.getElementById('recipientEmail').textContent = recipient.email;
-                document.getElementById('recipientAvatar').textContent = getInitials(recipient.name);
+            if (giftee) {
+                document.getElementById('recipientName').textContent = giftee.name;
+                document.getElementById('recipientEmail').textContent = giftee.email;
+                document.getElementById('recipientAvatar').textContent = getInitials(giftee.name);
                 document.getElementById('recipientSlackHandle').innerHTML = `
                     <i data-lucide="hash" class="w-3.5 h-3.5 text-amber-400"></i>
-                    <span>Slack Directory: <strong class="text-slate-200">${recipient.slackId || recipient.email}</strong></span>
+                    <span>Slack Directory: <strong class="text-slate-200">${escapeHtml(giftee.email)}</strong></span>
                 `;
+            } else {
+                document.getElementById('recipientName').textContent = 'Assignment Pending';
+                document.getElementById('recipientEmail').textContent = 'Ask Organizer Admin to shuffle';
             }
 
             const alreadyRevealed = Boolean(appState.revealed && appState.revealed[currentEmployee.email]);
+            const flipCard = document.getElementById('giftFlipCard');
+            const privacyBtn = document.getElementById('privacyToggleBtn');
+
             if (alreadyRevealed) {
                 flipCard.classList.add('flipped');
                 privacyBtn.classList.remove('hidden');
-                privacyBtn.classList.add('inline-flex');
             } else {
                 flipCard.classList.remove('flipped');
                 privacyBtn.classList.add('hidden');
-                privacyBtn.classList.remove('inline-flex');
             }
 
-            applyPrivacyMaskUI();
             if (window.lucide) lucide.createIcons();
         }
 
         window.revealMatch = async function() {
             if (!currentEmployee) return;
+
             const flipCard = document.getElementById('giftFlipCard');
             flipCard.classList.add('flipped');
+            document.getElementById('privacyToggleBtn').classList.remove('hidden');
 
-            const privacyBtn = document.getElementById('privacyToggleBtn');
-            privacyBtn.classList.remove('hidden');
-            privacyBtn.classList.add('inline-flex');
-
-            if (!appState.revealed) appState.revealed = {};
-            appState.revealed[currentEmployee.email] = true;
-            await persistAppState();
-
-            if (window.confetti) {
+            if (typeof confetti === 'function') {
                 confetti({
-                    particleCount: 90,
-                    spread: 75,
+                    particleCount: 85,
+                    spread: 70,
                     origin: { y: 0.6 },
                     colors: ['#10B981', '#F59E0B', '#EF4444', '#FFFFFF']
                 });
+            }
+
+            if (!appState.revealed) appState.revealed = {};
+            if (!appState.revealed[currentEmployee.email]) {
+                appState.revealed[currentEmployee.email] = new Date().toISOString();
+                await persistAppState();
             }
         };
 
         window.togglePrivacyMask = function() {
             isPrivacyMasked = !isPrivacyMasked;
-            applyPrivacyMaskUI();
-        };
-
-        function applyPrivacyMaskUI() {
             const box = document.getElementById('recipientIdentityBox');
             const label = document.getElementById('privacyBtnLabel');
-            if (!box || !label) return;
+            const icon = document.getElementById('privacyIcon');
 
             if (isPrivacyMasked) {
-                box.classList.add('blur-md', 'select-none', 'pointer-events-none');
+                box.classList.add('blur-md', 'select-none');
                 label.textContent = 'Show Match';
+                if (icon) icon.setAttribute('data-lucide', 'eye');
             } else {
-                box.classList.remove('blur-md', 'select-none', 'pointer-events-none');
+                box.classList.remove('blur-md', 'select-none');
                 label.textContent = 'Hide Match';
+                if (icon) icon.setAttribute('data-lucide', 'eye-off');
             }
-        }
-
-        // =========================================================================
-        // 6. SLACK DIRECT PROFILE / LOOKUP
-        // =========================================================================
-        window.openRecipientOnSlack = function() {
-            if (!currentEmployee) return;
-            const recipientEmail = appState.pairings[currentEmployee.email];
-            const recipient = appState.employees.find(e => e.email === recipientEmail);
-            if (!recipient) return;
-
-            const baseUrl = (ssoConfig.slackWorkspaceUrl || 'https://grid-go-navi.enterprise.slack.com').replace(/\/$/, '');
-            copyTextToClipboard(recipient.email);
-
-            if (recipient.slackId && /^(U|W)[A-Z0-9]{6,}$/i.test(recipient.slackId.trim())) {
-                window.open(`${baseUrl}/team/${recipient.slackId.trim()}`, '_blank', 'noopener,noreferrer');
-            } else {
-                // Opens Slack Enterprise Grid People Directory pre-searched with their email
-                const encodedQuery = encodeURIComponent(recipient.email);
-                window.open(`${baseUrl}/people?search=${encodedQuery}`, '_blank', 'noopener,noreferrer');
-            }
-            showToast(`Opened NAVI Slack Directory for ${recipient.name} (email copied)!`, 'success');
+            if (window.lucide) lucide.createIcons();
         };
 
         window.copyRecipientEmail = function() {
             if (!currentEmployee) return;
-            const recipientEmail = appState.pairings[currentEmployee.email];
-            if (!recipientEmail) return;
-            copyTextToClipboard(recipientEmail);
-            showToast(`Copied ${recipientEmail} to clipboard`, 'success');
-        };
+            const gifteeEmail = appState.pairings[currentEmployee.email];
+            if (!gifteeEmail) return;
 
-        function copyTextToClipboard(text) {
             const tempInput = document.createElement('input');
-            tempInput.value = text;
+            tempInput.value = gifteeEmail;
             document.body.appendChild(tempInput);
             tempInput.select();
-            document.execCommand('copy');
+            try {
+                document.execCommand('copy');
+                showToast(`Copied ${gifteeEmail} — paste in NAVI Slack search!`, 'success');
+            } catch (e) {
+                showToast(`Email: ${gifteeEmail}`, 'success');
+            }
             document.body.removeChild(tempInput);
-        }
-
-        // =========================================================================
-        // 7. DEMO DRAWER & GLOBAL UI HELPERS
-        // =========================================================================
-        window.toggleOfflineDemoDrawer = function() {
-            const drawer = document.getElementById('offlineDemoDrawer');
-            const chevron = document.getElementById('demoDrawerChevron');
-            const isHidden = drawer.classList.contains('hidden');
-            if (isHidden) {
-                drawer.classList.remove('hidden');
-                chevron.style.transform = 'rotate(180deg)';
-                renderDemoUserList();
-            } else {
-                drawer.classList.add('hidden');
-                chevron.style.transform = 'rotate(0deg)';
-            }
         };
 
-        window.renderDemoUserList = function() {
-            const container = document.getElementById('demoUserList');
-            const query = (document.getElementById('demoUserSearch')?.value || '').toLowerCase().trim();
-            if (!container) return;
-
-            const filtered = appState.employees.filter(emp =>
-                emp.name.toLowerCase().includes(query) || emp.email.toLowerCase().includes(query)
-            );
-
-            if (filtered.length === 0) {
-                container.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">No matching colleague found.</p>';
-                return;
-            }
-
-            container.innerHTML = filtered.map(emp => `
-                <button onclick="signInAsDemoUser('${emp.email}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/30 text-left transition cursor-pointer">
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold text-white truncate">${escapeHtml(emp.name)}</p>
-                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(emp.email)}</p>
-                    </div>
-                    <span class="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-medium text-emerald-300">NAVI</span>
-                </button>
-            `).join('');
-        };
-
+        // =========================================================================
+        // 7. GLOBAL UI HELPERS
+        // =========================================================================
         function updateGlobalMetricsUI() {
             const countEl = document.getElementById('loginParticipantCount');
             if (countEl) countEl.textContent = `${appState.employees.length} Colleagues`;
@@ -1335,6 +1249,7 @@
         // 8. SSO SETUP MODAL & ORGANIZER ADMIN MODAL
         // =========================================================================
         window.openSsoSetupModal = function() {
+            if (!isCurrentUserAdmin()) return;
             document.getElementById('firebaseConfigInput').value = ssoConfig.firebaseConfig ? JSON.stringify(ssoConfig.firebaseConfig, null, 2) : '';
             document.getElementById('workspaceDomainInput').value = ssoConfig.workspaceDomain || 'navi.com';
             document.getElementById('slackWorkspaceUrlInput').value = ssoConfig.slackWorkspaceUrl || 'https://grid-go-navi.enterprise.slack.com';
@@ -1367,14 +1282,12 @@
                 adminEmails: document.getElementById('adminEmailsInput').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
             };
 
-            localStorage.setItem(STORAGE_KEY_SSO, JSON.stringify(ssoConfig));
             closeSsoSetupModal();
             await initFirebaseIfConfigured();
             showToast('Google Workspace SSO settings updated!', 'success');
         };
 
         window.resetSsoConfig = function() {
-            localStorage.removeItem(STORAGE_KEY_SSO);
             ssoConfig = {
                 firebaseConfig: DEFAULT_FIREBASE_CONFIG,
                 workspaceDomain: 'navi.com',
@@ -1388,9 +1301,10 @@
         };
 
         window.openAdminModal = function() {
+            if (!isCurrentUserAdmin()) return;
             document.getElementById('adminModal').classList.remove('hidden');
-            // Auto-unlock if signed in user is listed in adminEmails
-            if (currentUser && ssoConfig.adminEmails.includes(currentUser.email.toLowerCase())) {
+            // Auto-unlock for verified organizer admin (kalpit.sharma@navi.com)
+            if (isCurrentUserAdmin()) {
                 isAdminUnlocked = true;
             }
             if (isAdminUnlocked) {
@@ -1605,9 +1519,8 @@
 
         // Boot Application
         window.addEventListener('DOMContentLoaded', async () => {
-            loadLocalConfigs();
+            initializeRosterState();
             updateGlobalMetricsUI();
-            renderDemoUserList();
             initSnowfall();
             if (window.lucide) lucide.createIcons();
             await initFirebaseIfConfigured();
